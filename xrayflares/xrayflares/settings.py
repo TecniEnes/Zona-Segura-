@@ -78,7 +78,10 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
-    }
+	'USER': 'mango',
+	'PASSWORD': '1mp0s1bl3',
+	'HOST': 'localhost',
+}
 }
 
 

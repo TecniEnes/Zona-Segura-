@@ -27,7 +27,7 @@ DEBUG = True
 
 #PUBLIC_IP
 
-ALLOWED_HOSTS = ['3.210.28.15', '127.0.0.1', 'localhost']
+ALLOWED_HOSTS = ['3.210.28.15']
 
 
 # Application definition
