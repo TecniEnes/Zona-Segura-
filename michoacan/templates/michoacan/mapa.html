@@ -1,0 +1,69 @@
+{# =====================================================================
+   Página principal del mapa coroplético de Michoacán.
+
+   Hereda de base.html. Inyecta:
+     - Hoja de estilos de Leaflet (mapas) desde CDN.
+     - Un selector <select> que se llena por JS con los tipos de delito.
+     - El contenedor <div id="mapa"> donde Leaflet pinta el mapa.
+     - El script mapa.js que orquesta todo (carga GeoJSON, hace fetch
+       a las APIs y colorea los municipios según la tasa).
+   ===================================================================== #}
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Mapa de delitos — Michoacán {{ periodo }}{% endblock %}
+
+{% block extra_css %}
+  {# Leaflet desde CDN: librería estándar para mapas interactivos #}
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  {# Estilos propios para el mapa y la leyenda #}
+  <link rel="stylesheet" href="{% static 'michoacan/css/mapa.css' %}" />
+{% endblock %}
+
+{% block content %}
+  <h1 class="h3 mb-3">Delitos en Michoacán</h1>
+  <p class="text-muted">Periodo: <strong>{{ periodo }}</strong> · Fuente: ONC.</p>
+
+  <div class="row g-3 mb-3">
+    {# Selector de delito: se llena por JS desde /api/delitos/ #}
+    <div class="col-md-6">
+      <label for="selector-delito" class="form-label small mb-1">Tipo de delito</label>
+      <select id="selector-delito" class="form-select">
+        <option>Cargando...</option>
+      </select>
+    </div>
+    {# Cajita con un resumen rápido (mín/máx/promedio) del delito seleccionado #}
+    <div class="col-md-6">
+      <div id="resumen" class="border rounded p-2 small bg-light">
+        Selecciona un delito para ver el mapa.
+      </div>
+    </div>
+  </div>
+
+  {# Contenedor donde Leaflet renderiza el mapa. La altura va en mapa.css #}
+  <div id="mapa" class="border rounded shadow-sm"></div>
+{% endblock %}
+
+{% block extra_js %}
+  {# Librería Leaflet desde CDN #}
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  {# Variables que el JS necesita para construir URLs de la API #}
+  <script>
+    // URLs base — generadas por Django para no hardcodearlas en el JS.
+    window.URL_GEOJSON    = "{% static 'michoacan/geo/michoacan.geojson' %}";
+    window.URL_API_DELITOS = "{% url 'michoacan:api_delitos' %}";
+    // El JS reemplaza el __ID__ con el id_delito real al hacer fetch.
+    window.URL_API_REGS    = "/michoacan/api/registros/__ID__/?periodo={{ periodo }}";
+  </script>
+  {# Nuestro script principal #}
+  <script src="{% static 'michoacan/js/mapa.js' %}"></script>
+{% endblock %}
