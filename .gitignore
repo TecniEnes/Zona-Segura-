@@ -1,8 +1,37 @@
+# --- Llaves y secretos (NUNCA subir al repo) ---
+*.pem
+*.key
+.env
+.env.local
+
+# --- Bases de datos locales ---
 db.sqlite3
-xrayflares/xrayflares/settings.py
+*.db
+
+# --- Python / entornos virtuales ---
 __pycache__/
 *.pyc
 *.py~
-'#*#'
-xray/
+venv/
+.venv/
+tecni_enes/
+env/
 
+# --- Django ---
+staticfiles/
+media/
+*.log
+
+# --- Editor / autosave (Emacs, etc.) ---
+'#*#'
+.#*
+*~
+
+# --- Misc heredado del repo viejo ---
+xray/
+xrayflares/xrayflares/settings.py
+
+# --- Editores / OS ---
+.DS_Store
+.idea/
+.vscode/
