@@ -35,6 +35,7 @@ urlpatterns = [
     path("api/entidades/", views.api_entidades, name="api_entidades"),
     path("api/delitos/", views.api_delitos, name="api_delitos"),
     path("api/periodos/", views.api_periodos, name="api_periodos"),
+    path("api/totales/", views.api_totales, name="api_totales"),
 
     # --- APIs JSON: registros ---
     path(

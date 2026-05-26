@@ -166,6 +166,84 @@ def api_registros_delito(request, id_delito):
 
 
 # -------------------------------------------------------------------
+# APIs JSON — totales por clasificación de delito
+# -------------------------------------------------------------------
+
+def api_totales(request):
+    """GET /michoacan/api/totales/?periodo=YYYY-MM[&cve_entidad=N|&cve_municipio=N]
+
+    Devuelve por cada tipo de delito el total de carpetas registradas
+    en el periodo y ámbito pedidos:
+
+      - Sin parámetros de scope    -> total nacional (suma 32 entidades).
+      - cve_entidad=16             -> total para Michoacán.
+      - cve_municipio=16001        -> total para Acuitzio.
+
+    Lo usan: el panel "Total por clasificación" del dashboard, y el
+    drill-down al hacer click en una entidad o municipio del mapa.
+
+        {
+          "periodo": "2026-04",
+          "ambito": {"tipo": "entidad", "cve": 16, "nombre": "Michoacán..."},
+          "totales": [
+            {"id_delito": 0, "nombre": "Total de delitos", ..., "carpetas": 47812},
+            ...
+          ]
+        }
+    """
+    periodo = request.GET.get("periodo") or _periodo_default()
+    cve_entidad = request.GET.get("cve_entidad")
+    cve_municipio = request.GET.get("cve_municipio")
+
+    qs = RegistroDelito.objects.filter(periodo=periodo)
+    ambito = {"tipo": "nacional", "cve": None, "nombre": "Nacional"}
+
+    if cve_municipio:
+        try:
+            m = Municipio.objects.select_related("entidad").get(
+                cve_inegi=int(cve_municipio)
+            )
+        except (ValueError, Municipio.DoesNotExist):
+            return JsonResponse({"error": "municipio no existe"}, status=404)
+        qs = qs.filter(municipio=m)
+        ambito = {"tipo": "municipio", "cve": m.cve_inegi,
+                  "nombre": f"{m.nombre}, {m.entidad.nombre}"}
+    elif cve_entidad:
+        try:
+            e = Entidad.objects.get(cve_inegi=int(cve_entidad))
+        except (ValueError, Entidad.DoesNotExist):
+            return JsonResponse({"error": "entidad no existe"}, status=404)
+        qs = qs.filter(municipio__entidad=e)
+        ambito = {"tipo": "entidad", "cve": e.cve_inegi, "nombre": e.nombre}
+
+    agregados = (
+        qs.values(
+            "delito__id_delito",
+            "delito__nombre",
+            "delito__es_total_agregado",
+        )
+        .annotate(carpetas=Sum("carpetas"))
+        .order_by("-carpetas")
+    )
+
+    totales = [
+        {
+            "id_delito": a["delito__id_delito"],
+            "nombre": a["delito__nombre"],
+            "es_total_agregado": a["delito__es_total_agregado"],
+            "carpetas": a["carpetas"] or 0,
+        }
+        for a in agregados
+    ]
+
+    return JsonResponse({
+        "periodo": periodo,
+        "ambito": ambito,
+        "totales": totales,
+    })
+
+
+# -------------------------------------------------------------------
 # APIs JSON — registros (nacional a nivel entidad)
 # -------------------------------------------------------------------
 
