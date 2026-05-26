@@ -32,7 +32,12 @@ class MyUserView(View):
 			#paciente_count = Paciente.objects.filter()
 			id_key = 0 
 		return  render(request, self.template_name, {'form':form,'id_key':id_key})
+	def post(self,request,*args,**kwargs):
+		if 'cancel_page_button' in request.POST:
+			return HttpResponseRedirect('/cancelar')
+		id_key = self.kwargs['id_key']
 
+ ]
 	###@method_decorator(login_required)
 	def dispatch(self,*args,**kwargs):
 		return super(MyUserView, self).dispatch(*args, **kwargs)
