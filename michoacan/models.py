@@ -128,8 +128,12 @@ class RegistroDelito(models.Model):
         # Índice compuesto: la consulta más frecuente del frontend es
         # "dame todos los registros del periodo X para el delito Y" (para
         # colorear el mapa). Este índice la hace casi instantánea.
+        # El name explícito hace la migración predecible.
         indexes = [
-            models.Index(fields=["periodo", "delito"]),
+            models.Index(
+                fields=["periodo", "delito"],
+                name="idx_reg_periodo_delito",
+            ),
         ]
 
         ordering = ["municipio__nombre"]
