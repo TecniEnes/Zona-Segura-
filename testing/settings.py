@@ -32,13 +32,21 @@ SECRET_KEY = os.environ.get(
 # DEBUG=True en local; en la EC2 se pone DEBUG=False vía .env.
 DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() == "true"
 
-# Hosts permitidos: IP pública de la EC2 + localhost para desarrollo.
+# Hosts permitidos: las IPs/hosts de las EC2 del equipo + localhost.
+# En cada EC2 se puede agregar la IP propia vía la variable DJANGO_ALLOWED_HOSTS
+# del .env (lista separada por comas). Si la var no está, usa los defaults.
+_extra_hosts = os.environ.get("DJANGO_ALLOWED_HOSTS", "").strip()
 ALLOWED_HOSTS = [
+    # EC2 del equipo (Humberto)
     "3.210.28.15",
     "ec2-3-210-28-15.compute-1.amazonaws.com",
+    # EC2 personal de Yair (us-east-2)
+    "18.216.98.152",
+    "ec2-18-216-98-152.us-east-2.compute.amazonaws.com",
+    # Desarrollo
     "127.0.0.1",
     "localhost",
-]
+] + [h.strip() for h in _extra_hosts.split(",") if h.strip()]
 
 # Application definition
 
