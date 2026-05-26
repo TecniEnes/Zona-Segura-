@@ -63,18 +63,59 @@ ENV
 ### C) Migración y carga de datos
 
 ```bash
-python manage.py makemigrations michoacan
+# Migraciones (ya vienen en 0001_initial.py).
 python manage.py migrate
-python manage.py limpiar_csv       # genera data/michoacan-2026-04-limpio.csv
-python manage.py importar_csv      # carga 1,921 registros (113 mun × 17 delitos)
+python manage.py createsuperuser     # interactivo (para acceder a /admin/)
 
-# GeoJSON de municipios desde PhantomInsights/mexico-geojson (CC-BY).
+# Ingesta del CSV (todas las entidades).
+python manage.py limpiar_csv         # genera data/onc-2026-04-limpio.csv
+python manage.py importar_csv        # carga ~42,000 registros (todo MX)
+
+# GeoJSON de municipios de Michoacán (PhantomInsights, CC-BY).
 curl -L -sS -o michoacan/static/michoacan/geo/michoacan.geojson \
   "https://raw.githubusercontent.com/PhantomInsights/mexico-geojson/main/2022/states/Michoac%C3%A1n%20de%20Ocampo.json"
-# Verificar: 113 features con propiedad CVEGEO.
+
+# GeoJSON de las 32 entidades federativas (strotgen/mexico-leaflet).
+curl -L -sS -o michoacan/static/michoacan/geo/mexico-estados.geojson \
+  "https://raw.githubusercontent.com/strotgen/mexico-leaflet/master/states.geojson"
 
 python manage.py collectstatic --noinput
-python manage.py createsuperuser    # interactivo (para acceder a /admin/)
+```
+
+### C.bis) Upgrade desde v2 a v2.1 (cuando ya hay DB con datos viejos)
+
+Como v2.1 agrega FK `Entidad` a `Municipio` y la 0001_initial cambió,
+la forma más limpia es **borrar y recrear la DB** (la ingesta es
+idempotente):
+
+```bash
+# Bajar gunicorn primero.
+tmux kill-session -t zona-segura
+
+# Borrar y recrear la DB (los catálogos se reconstruyen al importar).
+PWD=$(grep DB_PASSWORD ~/zona-segura-v2/.env | cut -d= -f2)
+sudo -u postgres psql -c "DROP DATABASE IF EXISTS zona_segura;"
+sudo -u postgres psql -c "CREATE DATABASE zona_segura OWNER zona_segura_user ENCODING 'UTF8';"
+
+cd ~/zona-segura-v2
+git pull origin v2-michoacan
+~/venv/tecni_enes/bin/pip install -r requirements.txt
+source ~/venv/tecni_enes/bin/activate
+
+python manage.py migrate
+python manage.py createsuperuser
+
+python manage.py limpiar_csv
+python manage.py importar_csv
+
+# GeoJSON nacional (nuevo en v2.1).
+curl -L -sS -o michoacan/static/michoacan/geo/mexico-estados.geojson \
+  "https://raw.githubusercontent.com/strotgen/mexico-leaflet/master/states.geojson"
+
+python manage.py collectstatic --noinput
+
+# Re-lanzar gunicorn.
+tmux new-session -d -s zona-segura "/home/ubuntu/zona-segura-v2/scripts/run-gunicorn.sh"
 ```
 
 ### D) Lanzar gunicorn de forma persistente
@@ -134,23 +175,30 @@ python manage.py collectstatic --noinput                # si cambiaron static
 Desde cualquier máquina con acceso a internet:
 
 ```bash
-curl -sS -o /dev/null -w "%{http_code}\n" http://3.210.28.15:6285/michoacan/
-# → 200
+HOST=http://3.210.28.15:6285
 
-curl -sS http://3.210.28.15:6285/michoacan/api/delitos/ | python -m json.tool | head
-# → JSON con 17 delitos
+# HTML
+curl -sS -o /dev/null -w "  /michoacan/          %{http_code}\n" $HOST/michoacan/
+curl -sS -o /dev/null -w "  /michoacan/nacional/ %{http_code}\n" $HOST/michoacan/nacional/
 
-curl -sS -o /dev/null -w "%{http_code}\n" http://3.210.28.15:6285/michoacan/api/registros/1100/
-# → 200
+# APIs
+for r in api/entidades/ api/delitos/ api/periodos/ \
+         api/registros/1100/ api/nacional/registros/1100/; do
+  curl -sS -o /dev/null -w "  /michoacan/$r %{http_code}\n" $HOST/michoacan/$r
+done
 
-curl -sS -o /dev/null -w "%{http_code}\n" http://3.210.28.15:6285/michoacan/api/registros/99999/
-# → 404
-
-curl -sS -o /dev/null -w "%{http_code}\n" http://3.210.28.15:6285/static/michoacan/geo/michoacan.geojson
-# → 200
+# Static
+curl -sS -o /dev/null -w "  /static/michoacan/geo/michoacan.geojson      %{http_code}\n" \
+  $HOST/static/michoacan/geo/michoacan.geojson
+curl -sS -o /dev/null -w "  /static/michoacan/geo/mexico-estados.geojson %{http_code}\n" \
+  $HOST/static/michoacan/geo/mexico-estados.geojson
 ```
 
-Y en el navegador: <http://3.210.28.15:6285/michoacan/>
+Esperado: todos 200, salvo `/michoacan/api/registros/99999/` que da 404.
+
+En el navegador:
+- <http://3.210.28.15:6285/michoacan/nacional/> — mapa MX con 32 estados.
+- <http://3.210.28.15:6285/michoacan/> — mapa Michoacán con 113 municipios.
 
 ## Pendientes / riesgos
 

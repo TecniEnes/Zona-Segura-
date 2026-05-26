@@ -1,6 +1,6 @@
 # 01 — Limpieza e ingesta del CSV
 
-**Fecha:** 2026-05-25
+**Fecha:** 2026-05-25 (v2.1)
 **Responsable:** Roman Ortega (Tester) — validación
 **Componente:** `michoacan/management/commands/limpiar_csv.py` + `importar_csv.py`
 
@@ -8,11 +8,18 @@
 
 - Se identificó el CSV fuente `onc-datos-abiertos.csv` (Observatorio Nacional
   Ciudadano), 42,670 filas, 1 periodo único: `2026-04`.
-- Se escribió `limpiar_csv` que filtra solo Michoacán, repara las 17 filas
-  con coma sin escapar (municipio largo de Oaxaca) y casta los tipos.
-  Salida: `data/michoacan-2026-04-limpio.csv`.
-- Se escribió `importar_csv` que normaliza los datos en 3 tablas Postgres y
-  es idempotente (re-ejecutable sin duplicar).
+- Se escribió `limpiar_csv` que procesa las **32 entidades**, repara las
+  17 filas con coma sin escapar (municipio largo de Oaxaca), descarta
+  filas con `tasa="false"` (municipios sin geolocalización) y casta tipos.
+  Salida: `data/onc-2026-04-limpio.csv`.
+- Se escribió `importar_csv` que normaliza los datos en 4 tablas Postgres
+  (`Entidad`, `Municipio`, `Delito`, `RegistroDelito`) y es idempotente
+  (re-ejecutable sin duplicar).
+
+> **Cambio respecto a v2**: anteriormente `limpiar_csv` filtraba solo
+> Michoacán. En v2.1 procesa todas las entidades para alimentar tanto
+> el mapa nacional como el de Michoacán. El filtro por entidad ahora
+> vive en las vistas/queries que lo necesiten.
 
 ## Hallazgo en la ejecución real
 
@@ -50,25 +57,34 @@ expectativa heredada del plan inicial, antes de inspeccionar los datos.
 ```bash
 # Desde la raíz del proyecto, con el venv activo y .env configurado:
 python manage.py limpiar_csv
-# Esperado (valores reales tras descartar "No Especificado"):
+# Esperado (valores reales, todas las entidades):
 #   Filas leídas: 42,670
 #   Filas reparadas (10→9 cols): 17
-#   Filas de Michoacán retenidas: 1,921
-#   Municipios únicos: 113
+#   Filas descartadas (tasa NaN): ~30-50  (municipios con tasa=false)
+#   Filas válidas retenidas: ~42,600
+#   Entidades únicas: 32
+#   Municipios únicos: ~2,469
 #   Delitos únicos: 17
 
 python manage.py importar_csv
 # Esperado:
-#   Municipios en DB: 113
+#   Entidades en DB: 32
+#   Municipios en DB: ~2,469
 #   Delitos en DB: 17
-#   Registros para 2026-04: 1,921
+#   Registros para 2026-04: ~42,000
+#   Municipios de Michoacán: 113
 ```
 
 ```sql
 -- Consultas de validación en Postgres:
-SELECT COUNT(*) FROM michoacan_registrodelito;             -- 1921
-SELECT COUNT(DISTINCT municipio_id) FROM michoacan_registrodelito;  -- 113
-SELECT nombre FROM michoacan_delito WHERE es_total_agregado;        -- "Total de delitos"
+SELECT COUNT(*) FROM michoacan_entidad;            -- 32
+SELECT COUNT(*) FROM michoacan_municipio;          -- ~2469
+SELECT COUNT(*) FROM michoacan_registrodelito;     -- ~42000
+SELECT COUNT(DISTINCT municipio_id) FROM michoacan_registrodelito
+WHERE municipio_id IN (SELECT id FROM michoacan_municipio
+                       WHERE entidad_id IN (SELECT id FROM michoacan_entidad
+                                            WHERE cve_inegi = 16));  -- 113
+SELECT nombre FROM michoacan_delito WHERE es_total_agregado;   -- "Total de delitos"
 ```
 
 ## Pendientes / riesgos
