@@ -10,7 +10,6 @@
 # re-ejecutar la carga sin generar duplicados.
 # =====================================================================
 import csv
-from collections import defaultdict
 from pathlib import Path
 
 from django.conf import settings
@@ -78,77 +77,89 @@ class Command(BaseCommand):
             ))
             return
 
-        # Cargamos todas las filas de todos los archivos a memoria; el
-        # snapshot completo (28 meses ≈ 1.2M filas) son ~120MB en RAM,
-        # manejable para la EC2 t2.micro/t3.micro.
-        filas_por_periodo = defaultdict(list)
-        for entrada in archivos:
-            with entrada.open(encoding="utf-8") as f:
-                for f_dict in csv.DictReader(f):
-                    filas_por_periodo[f_dict["periodo"]].append(f_dict)
-
-        if not filas_por_periodo:
-            self.stderr.write(self.style.ERROR("Todos los CSVs limpios están vacíos."))
-            return
-
-        total_filas = sum(len(v) for v in filas_por_periodo.values())
         self.stdout.write(
-            f"Encontré {len(filas_por_periodo)} periodo(s) "
-            f"({sorted(filas_por_periodo)[0]} … {sorted(filas_por_periodo)[-1]}), "
-            f"{total_filas:,} filas totales."
+            f"Encontré {len(archivos)} CSV(s) limpios para procesar."
         )
 
-        # Importación transaccional: si algo falla, no quedan a medias.
-        with transaction.atomic():
+        # Estrategia de memoria: procesamos UN archivo a la vez (un
+        # periodo ≈ 42k filas ≈ ~10 MB en RAM). Antes cargábamos los
+        # 28 a la vez (~500 MB) y la t2.micro de 1 GB hacía OOM.
+        # Cada periodo va en su propia transacción atómica: si uno
+        # falla, los anteriores ya están commiteados (más robusto que
+        # una sola transacción gigante).
 
-            # (1) Catálogo Entidades (32, una sola vez).
-            entidades = {}
+        # Catálogo Entidades: una sola vez al inicio.
+        entidades = {}
+        with transaction.atomic():
             for cve, nombre in ENTIDADES_CANONICAS.items():
                 ent, _ = Entidad.objects.get_or_create(
                     cve_inegi=cve, defaults={"nombre": nombre},
                 )
                 entidades[cve] = ent
 
-            # (2) Catálogos Municipio + Delito a partir de todas las filas.
-            municipios = {m.cve_inegi: m for m in Municipio.objects.all()}
-            delitos = {d.id_delito: d for d in Delito.objects.all()}
+        # Catálogos Municipio + Delito: se rellenan incrementalmente
+        # a medida que aparecen filas nuevas.
+        municipios = {m.cve_inegi: m for m in Municipio.objects.all()}
+        delitos = {d.id_delito: d for d in Delito.objects.all()}
 
-            for filas in filas_por_periodo.values():
-                for f in filas:
-                    cve_m = int(f["cve_municipio"])
+        for entrada in archivos:
+            with entrada.open(encoding="utf-8") as f:
+                # csv.DictReader ya es un iterador (no carga todo en RAM
+                # de golpe). Pero abajo lo materializamos por periodo
+                # porque necesitamos hacer bulk_create.
+                filas = list(csv.DictReader(f))
+
+            if not filas:
+                self.stdout.write(f"  [{entrada.name}] vacío, saltado")
+                continue
+
+            periodo = filas[0]["periodo"]
+
+            with transaction.atomic():
+                # Rellenar catálogos con cualquier municipio/delito nuevo
+                # que aparezca en este archivo.
+                for fila in filas:
+                    cve_m = int(fila["cve_municipio"])
                     if cve_m not in municipios:
-                        cve_e = int(f["cve_entidad"])
+                        cve_e = int(fila["cve_entidad"])
                         municipios[cve_m] = Municipio.objects.create(
                             cve_inegi=cve_m,
-                            nombre=f["municipio"],
+                            nombre=fila["municipio"],
                             entidad=entidades[cve_e],
                         )
-                    id_d = int(f["id_delito"])
+                    id_d = int(fila["id_delito"])
                     if id_d not in delitos:
                         delitos[id_d] = Delito.objects.create(
                             id_delito=id_d,
-                            nombre=f["delito"],
-                            es_total_agregado=f["delito"] in DELITOS_AGREGADOS,
+                            nombre=fila["delito"],
+                            es_total_agregado=fila["delito"] in DELITOS_AGREGADOS,
                         )
 
-            # (3) RegistroDelito por periodo, con idempotencia.
-            for periodo, filas in sorted(filas_por_periodo.items()):
+                # Idempotencia: borrar registros previos del periodo.
                 borrados, _ = RegistroDelito.objects.filter(periodo=periodo).delete()
                 if borrados:
-                    self.stdout.write(f"  Borrados {borrados:,} registros previos de {periodo}.")
+                    self.stdout.write(
+                        f"  [{periodo}] borrados {borrados:,} previos"
+                    )
 
+                # Construir e insertar en bulk.
                 registros = [
                     RegistroDelito(
-                        municipio=municipios[int(f["cve_municipio"])],
-                        delito=delitos[int(f["id_delito"])],
+                        municipio=municipios[int(fila["cve_municipio"])],
+                        delito=delitos[int(fila["id_delito"])],
                         periodo=periodo,
-                        carpetas=int(f["carpetas"]),
-                        tasa=float(f["tasa"]),
+                        carpetas=int(fila["carpetas"]),
+                        tasa=float(fila["tasa"]),
                     )
-                    for f in filas
+                    for fila in filas
                 ]
                 RegistroDelito.objects.bulk_create(registros, batch_size=2000)
-                self.stdout.write(f"  [{periodo}] insertados {len(registros):,}")
+                self.stdout.write(
+                    f"  [{periodo}] insertados {len(registros):,} registros"
+                )
+
+            # Liberar memoria entre archivos.
+            del filas, registros
 
         # Reporte final.
         self.stdout.write(self.style.SUCCESS("\n=== IMPORTACIÓN TERMINADA ==="))
