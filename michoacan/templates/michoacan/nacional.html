@@ -45,6 +45,26 @@ Suma carpetas por estado para el delito y periodo seleccionados.
   </div>
 
   <div id="mapa" class="border rounded shadow-sm"></div>
+
+  {# === Panel "Total por clasificación" ====================== #}
+  <div class="row g-3 mt-4">
+    <div class="col-lg-7">
+      <div class="d-flex justify-content-between align-items-end mb-2">
+        <h2 class="h5 mb-0">Total por clasificación de delito</h2>
+        <span id="titulo-panel" class="text-muted small">Nacional</span>
+      </div>
+      <div id="tabla-totales" class="border rounded p-3 bg-white small">
+        Cargando…
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <h2 class="h5 mb-2">Detalle al hacer click</h2>
+      <div id="detalle-click" class="border rounded p-3 bg-light small">
+        <em class="text-muted">Haz click en una entidad del mapa para
+        ver su desglose por delito.</em>
+      </div>
+    </div>
+  </div>
 {% endblock %}
 
 {% block extra_js %}
@@ -52,11 +72,12 @@ Suma carpetas por estado para el delito y periodo seleccionados.
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
           crossorigin=""></script>
   <script>
-    window.URL_GEOJSON_NAC  = "{% static 'michoacan/geo/mexico-estados.geojson' %}";
-    window.URL_API_DELITOS  = "{% url 'michoacan:api_delitos' %}";
-    window.URL_API_PERIODOS = "{% url 'michoacan:api_periodos' %}";
-    window.URL_API_REGS_NAC = "/michoacan/api/nacional/registros/__ID__/?periodo=__PERIODO__";
-    window.PERIODO_INICIAL  = "{{ periodo_inicial }}";
+    window.URL_GEOJSON_NAC   = "{% static 'michoacan/geo/mexico-estados.geojson' %}";
+    window.URL_API_DELITOS   = "{% url 'michoacan:api_delitos' %}";
+    window.URL_API_PERIODOS  = "{% url 'michoacan:api_periodos' %}";
+    window.URL_API_REGS_NAC  = "/michoacan/api/nacional/registros/__ID__/?periodo=__PERIODO__";
+    window.URL_API_TOTALES   = "/michoacan/api/totales/?periodo=__PERIODO__";
+    window.PERIODO_INICIAL   = "{{ periodo_inicial }}";
   </script>
   <script src="{% static 'michoacan/js/mapa_nacional.js' %}"></script>
 {% endblock %}

@@ -1,9 +1,8 @@
 /* =====================================================================
-   Estilos del mapa coroplético de Michoacán.
+   Estilos para los mapas coropléticos (nacional y Michoacán).
    ===================================================================== */
 
-/* Contenedor donde Leaflet pinta el mapa.
-   Altura fija para que se vea bien en escritorio; en móvil se reduce. */
+/* --- Contenedor del mapa --------------------------------------- */
 #mapa {
     height: 600px;
     width: 100%;
@@ -14,31 +13,126 @@
     #mapa { height: 420px; }
 }
 
-/* Tooltip que muestra municipio + métricas al pasar el cursor */
-.tooltip-municipio {
-    background: rgba(0, 0, 0, 0.85) !important;
-    color: white !important;
-    border: 0 !important;
-    border-radius: 4px;
-    padding: 6px 10px !important;
-    font-size: 0.85rem;
+/* --- Transición suave al recolorear los polígonos --------------
+   Cuando el JS cambia el fillColor, queremos un fade animado en
+   lugar de un parpadeo. Aplica a todas las paths del SVG de Leaflet
+   dentro del contenedor #mapa. */
+#mapa path.leaflet-interactive {
+    transition: fill 0.4s ease,
+                fill-opacity 0.4s ease,
+                stroke-width 0.15s ease;
+    cursor: pointer;
 }
 
-/* Leyenda del mapa (esquina inferior derecha de Leaflet) */
+/* Hover: realza el polígono con borde más grueso y oscuro. La capa
+   destacada se eleva visualmente sin re-colorear el resto. */
+#mapa path.leaflet-interactive.activo {
+    stroke: #000 !important;
+    stroke-width: 2.5 !important;
+    fill-opacity: 1 !important;
+}
+
+/* --- Tooltip al pasar el cursor ------------------------------- */
+.tooltip-municipio {
+    background: rgba(0, 0, 0, 0.88) !important;
+    color: white !important;
+    border: 0 !important;
+    border-radius: 6px;
+    padding: 6px 10px !important;
+    font-size: 0.85rem;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+/* --- Leyenda (control Leaflet inferior derecha) --------------- */
 .leyenda {
     background: white;
-    padding: 8px 10px;
-    border-radius: 4px;
+    padding: 8px 12px;
+    border-radius: 6px;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
     font-size: 0.8rem;
-    line-height: 1.4;
+    line-height: 1.5;
 }
 
 .leyenda .barra {
     display: inline-block;
-    width: 16px;
+    width: 18px;
     height: 12px;
     margin-right: 6px;
     vertical-align: middle;
     border: 1px solid #999;
+    border-radius: 2px;
+}
+
+/* --- Tabla "Total por clasificación" -------------------------- */
+.tabla-totales {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.tabla-totales li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    padding: 5px 0;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.tabla-totales li:last-child {
+    border-bottom: 0;
+}
+
+.tabla-totales .nombre {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tabla-totales .valor {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: #333;
+}
+
+/* Barra de proporción debajo del nombre */
+.tabla-totales .barra-prop {
+    grid-column: 1 / -1;
+    height: 4px;
+    background: linear-gradient(to right,
+                #1a9850 0%, #fdae61 50%, #d73027 100%);
+    border-radius: 2px;
+    transform-origin: left;
+    transition: transform 0.6s ease;
+}
+
+/* Renglón agregado (Total de delitos) destacado */
+.tabla-totales li.agregado {
+    background: #fff8e1;
+    padding-left: 6px;
+    padding-right: 6px;
+    border-radius: 4px;
+    margin-bottom: 6px;
+    border-bottom: 0;
+}
+
+/* --- Panel "Detalle al hacer click" ---------------------------- */
+#detalle-click {
+    min-height: 220px;
+    transition: background 0.3s ease;
+}
+
+#detalle-click.cargado {
+    background: white !important;
+}
+
+#detalle-click .titulo {
+    font-weight: 600;
+    font-size: 1rem;
+    margin-bottom: 8px;
+    color: #1a1a1a;
+}
+
+#detalle-click .meta {
+    color: #666;
+    margin-bottom: 12px;
 }

@@ -1,17 +1,13 @@
 /* =====================================================================
- * mapa.js — mapa coroplético de los municipios de Michoacán.
+ * mapa.js — mapa coroplético de los 113 municipios de Michoacán.
  *
- * Flujo:
- *   1) Inicializa Leaflet acotado a Michoacán (maxBounds del estado).
- *   2) Carga GeoJSON de municipios + catálogos (delitos, periodos).
- *   3) Llena selectores; cambios disparan render().
- *   4) render() colorea por TASA usando cuantiles adaptados al delito.
- *
- * El GeoJSON espera properties.CVEGEO (string "16001" = Acuitzio).
+ * Estructura idéntica a mapa_nacional.js pero:
+ *   - Métrica = tasa /100k (no carpetas absolutas).
+ *   - Match por CVEGEO (5 dígitos) en lugar de state_code.
+ *   - Acotado al estado, no al país.
+ *   - Click en municipio: pide /api/totales/?cve_municipio=N.
  * ===================================================================== */
 
-// Bounding box de Michoacán: south-west y north-east aproximados.
-// Acota visualmente para que no se navegue fuera del estado.
 const BOUNDS_MICHOACAN = [[17.85, -103.85], [20.45, -100.0]];
 const PALETA = ["#1a9850", "#a6d96a", "#fee08b", "#fdae61", "#d73027"];
 
@@ -19,25 +15,27 @@ let mapa;
 let capaMunicipios;
 let geojsonCache;
 let controlLeyenda;
+let dataActual;
 
-/* ------------------------------------------------------------------ */
+/* --------------------------------------------------------------- */
 function iniciarMapa() {
     mapa = L.map("mapa", {
         maxBounds: BOUNDS_MICHOACAN,
-        maxBoundsViscosity: 1.0,   // resistencia total al arrastre fuera
+        maxBoundsViscosity: 1.0,
         minZoom: 7,
         worldCopyJump: false,
     });
     mapa.fitBounds(BOUNDS_MICHOACAN);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: "© OpenStreetMap contributors",
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png", {
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
+        subdomains: "abcd",
         maxZoom: 12,
         minZoom: 7,
         bounds: BOUNDS_MICHOACAN,
     }).addTo(mapa);
 }
 
-/* ------------------------------------------------------------------ */
+/* --------------------------------------------------------------- */
 async function cargarInicial() {
     try {
         const [geojson, delitos, periodos] = await Promise.all([
@@ -48,7 +46,6 @@ async function cargarInicial() {
         geojsonCache = geojson;
         llenarSelectorDelitos(delitos.delitos);
         llenarSelectorPeriodos(periodos.periodos);
-        // Trigger inicial: render con los valores ya en los selectores.
         dispararRender();
     } catch (e) {
         document.getElementById("resumen").textContent =
@@ -56,11 +53,10 @@ async function cargarInicial() {
     }
 }
 
-/* ------------------------------------------------------------------ */
+/* --------------------------------------------------------------- */
 function llenarSelectorDelitos(delitos) {
     const sel = document.getElementById("selector-delito");
     sel.innerHTML = "";
-    // Delitos individuales primero, agregados al final.
     delitos.sort((a, b) => {
         if (a.es_total_agregado !== b.es_total_agregado) {
             return a.es_total_agregado ? 1 : -1;
@@ -91,11 +87,21 @@ function llenarSelectorPeriodos(periodos) {
     for (const p of periodos) {
         const opt = document.createElement("option");
         opt.value = p;
-        opt.textContent = p;   // YYYY-MM legible directamente
+        opt.textContent = formatearPeriodo(p);
         sel.appendChild(opt);
     }
     sel.value = window.PERIODO_INICIAL || periodos[0];
-    sel.addEventListener("change", dispararRender);
+    sel.addEventListener("change", () => {
+        dispararRender();
+        cargarPanelTotales();
+    });
+}
+
+function formatearPeriodo(p) {
+    const meses = ["", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+                   "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+    const [y, m] = p.split("-").map(Number);
+    return `${meses[m] || p} ${y}`;
 }
 
 function dispararRender() {
@@ -104,65 +110,91 @@ function dispararRender() {
     if (!isNaN(idDelito) && periodo) render(idDelito, periodo);
 }
 
-/* ------------------------------------------------------------------ */
+/* --------------------------------------------------------------- */
 async function render(idDelito, periodo) {
     const url = window.URL_API_REGS
         .replace("__ID__", idDelito)
         .replace("__PERIODO__", encodeURIComponent(periodo));
     const data = await fetch(url).then(r => r.json());
+    dataActual = data;
 
-    // --- Escala adaptativa por cuantiles ---
     const tasas = Object.values(data.registros)
         .map(r => r.tasa)
         .sort((a, b) => a - b);
     const cortes = calcularCortes(tasas);
-
-    const colorDe = tasa => {
+    const colorDe = t => {
         for (let i = 0; i < cortes.length; i++) {
-            if (tasa <= cortes[i]) return PALETA[i];
+            if (t <= cortes[i]) return PALETA[i];
         }
         return PALETA[PALETA.length - 1];
     };
 
-    if (capaMunicipios) mapa.removeLayer(capaMunicipios);
-
-    capaMunicipios = L.geoJSON(geojsonCache, {
-        style: feature => {
-            const cveStr = feature.properties.CVEGEO
-                || feature.properties.cvegeo
-                || feature.properties.CVE_MUN;
-            const reg = data.registros[parseInt(cveStr, 10)];
-            return {
+    if (capaMunicipios) {
+        capaMunicipios.eachLayer(layer => {
+            const cve = obtenerCveMunicipio(layer.feature);
+            const reg = data.registros[String(cve)];
+            layer.setStyle({
                 fillColor: reg ? colorDe(reg.tasa) : "#cccccc",
-                weight: 0.6,
-                color: "#444",
-                fillOpacity: 0.85,
-            };
-        },
-        onEachFeature: (feature, layer) => {
-            const cveStr = feature.properties.CVEGEO
-                || feature.properties.cvegeo
-                || feature.properties.CVE_MUN;
-            const reg = data.registros[parseInt(cveStr, 10)];
-            const nombre = feature.properties.NOMGEO
-                || feature.properties.nomgeo
-                || (reg && reg.municipio)
-                || "Municipio";
-            const html = reg
-                ? `<b>${nombre}</b><br>Carpetas: ${reg.carpetas}<br>Tasa: ${reg.tasa.toFixed(2)}/100k`
-                : `<b>${nombre}</b><br><i>sin datos</i>`;
-            layer.bindTooltip(html, { className: "tooltip-municipio", sticky: true });
-        },
-    }).addTo(mapa);
+            });
+            actualizarTooltip(layer, cve, reg);
+        });
+    } else {
+        capaMunicipios = L.geoJSON(geojsonCache, {
+            style: feature => estiloBase(feature, data, colorDe),
+            onEachFeature: (feature, layer) => ligarEventos(feature, layer, data),
+        }).addTo(mapa);
+    }
 
     actualizarResumen(data, tasas);
     pintarLeyenda(cortes, "Tasa /100k");
+    cargarPanelTotales();
 }
 
-/* ------------------------------------------------------------------ */
-/* Calcula cortes p20/p40/p60/p80; si dos cortes consecutivos son
- * iguales (típico cuando hay muchos ceros), se colapsan para que la
- * leyenda no muestre cubetas redundantes "0–0". */
+function obtenerCveMunicipio(feature) {
+    return parseInt(
+        feature.properties.CVEGEO
+        || feature.properties.cvegeo
+        || feature.properties.CVE_MUN,
+        10
+    );
+}
+
+function estiloBase(feature, data, colorDe) {
+    const cve = obtenerCveMunicipio(feature);
+    const reg = data.registros[String(cve)];
+    return {
+        fillColor: reg ? colorDe(reg.tasa) : "#cccccc",
+        weight: 0.6,
+        color: "#444",
+        fillOpacity: 0.85,
+    };
+}
+
+function actualizarTooltip(layer, cve, reg) {
+    const nombre = layer.feature.properties.NOMGEO
+        || layer.feature.properties.nomgeo
+        || (reg && reg.municipio)
+        || "Municipio";
+    const html = reg
+        ? `<b>${nombre}</b><br>Carpetas: ${reg.carpetas}<br>Tasa: ${reg.tasa.toFixed(2)}/100k`
+        : `<b>${nombre}</b><br><i>sin datos</i>`;
+    if (layer.getTooltip()) layer.setTooltipContent(html);
+    else layer.bindTooltip(html, { className: "tooltip-municipio", sticky: true });
+}
+
+function ligarEventos(feature, layer, data) {
+    const cve = obtenerCveMunicipio(feature);
+    const reg = data.registros[String(cve)];
+    actualizarTooltip(layer, cve, reg);
+
+    layer.on({
+        mouseover: e => e.target._path && e.target._path.classList.add("activo"),
+        mouseout:  e => e.target._path && e.target._path.classList.remove("activo"),
+        click:     () => mostrarDetalle("municipio", cve),
+    });
+}
+
+/* --------------------------------------------------------------- */
 function calcularCortes(valoresOrdenados) {
     if (!valoresOrdenados.length) return [0, 0, 0, 0];
     const ps = [0.2, 0.4, 0.6, 0.8].map(p =>
@@ -174,12 +206,10 @@ function calcularCortes(valoresOrdenados) {
             limpios.push(v);
         }
     }
-    // Rellenar para mantener PALETA.length = 5 con 4 cortes.
     while (limpios.length < 4) limpios.push(limpios[limpios.length - 1] + 0.01);
     return limpios;
 }
 
-/* ------------------------------------------------------------------ */
 function actualizarResumen(data, tasas) {
     if (!tasas.length) {
         document.getElementById("resumen").innerHTML = "Sin datos para este periodo.";
@@ -195,14 +225,13 @@ function actualizarResumen(data, tasas) {
         `mín ${min.toFixed(2)} · prom ${promedio.toFixed(2)}`;
 }
 
-/* ------------------------------------------------------------------ */
+/* --------------------------------------------------------------- */
 function pintarLeyenda(cortes, titulo) {
     if (controlLeyenda) mapa.removeControl(controlLeyenda);
     controlLeyenda = L.control({ position: "bottomright" });
     controlLeyenda.onAdd = () => {
         const div = L.DomUtil.create("div", "leyenda");
         div.innerHTML = `<strong>${titulo}</strong><br>`;
-        // Colapsa cubetas con rango duplicado en la leyenda.
         const mostrados = new Set();
         for (let i = 0; i < PALETA.length; i++) {
             const desde = i === 0 ? 0 : cortes[i - 1];
@@ -217,7 +246,75 @@ function pintarLeyenda(cortes, titulo) {
     controlLeyenda.addTo(mapa);
 }
 
-/* ------------------------------------------------------------------ */
+/* --------------------------------------------------------------- */
+/* Panel "Total por clasificación" — agregado de Michoacán */
+async function cargarPanelTotales() {
+    const periodo = document.getElementById("selector-periodo").value;
+    const url = window.URL_API_TOTALES.replace("__PERIODO__", encodeURIComponent(periodo));
+    try {
+        const data = await fetch(url).then(r => r.json());
+        renderTabla(document.getElementById("tabla-totales"), data.totales);
+        document.getElementById("titulo-panel").textContent =
+            `${data.ambito.nombre} · ${formatearPeriodo(periodo)}`;
+    } catch (e) {
+        document.getElementById("tabla-totales").textContent = "Error: " + e.message;
+    }
+}
+
+function renderTabla(contenedor, totales) {
+    if (!totales || totales.length === 0) {
+        contenedor.innerHTML = "<em class='text-muted'>Sin datos.</em>";
+        return;
+    }
+    const max = Math.max(...totales.map(t => t.carpetas));
+    const ul = document.createElement("ul");
+    ul.className = "tabla-totales";
+
+    for (const t of totales) {
+        const li = document.createElement("li");
+        if (t.es_total_agregado) li.classList.add("agregado");
+        const pct = max > 0 ? (t.carpetas / max) : 0;
+        li.innerHTML = `
+            <span class="nombre">${t.nombre}</span>
+            <span class="valor">${t.carpetas.toLocaleString()}</span>
+            <div class="barra-prop" style="transform: scaleX(${pct.toFixed(3)})"></div>
+        `;
+        ul.appendChild(li);
+    }
+    contenedor.innerHTML = "";
+    contenedor.appendChild(ul);
+}
+
+/* --------------------------------------------------------------- */
+async function mostrarDetalle(tipo, cve) {
+    const periodo = document.getElementById("selector-periodo").value;
+    const param = tipo === "municipio" ? "cve_municipio" : "cve_entidad";
+    const url = `/michoacan/api/totales/?periodo=${encodeURIComponent(periodo)}&${param}=${cve}`;
+    const det = document.getElementById("detalle-click");
+    det.classList.add("cargado");
+    det.innerHTML = "Cargando…";
+    try {
+        const data = await fetch(url).then(r => r.json());
+        const total = data.totales.find(t => t.es_total_agregado);
+        const top3 = data.totales
+            .filter(t => !t.es_total_agregado)
+            .slice(0, 3);
+        det.innerHTML = `
+            <div class="titulo">${data.ambito.nombre}</div>
+            <div class="meta">${formatearPeriodo(periodo)} · ${data.totales.length} clasificaciones</div>
+            ${total ? `<div><b>Total de delitos:</b> ${total.carpetas.toLocaleString()} carpetas</div>` : ""}
+            <hr class="my-2">
+            <div class="text-muted small mb-1">Top 3 delitos individuales:</div>
+            <ol class="ps-3 mb-2">
+                ${top3.map(t => `<li>${t.nombre}: <b>${t.carpetas.toLocaleString()}</b></li>`).join("")}
+            </ol>
+        `;
+    } catch (e) {
+        det.innerHTML = `<em class="text-danger">Error: ${e.message}</em>`;
+    }
+}
+
+/* --------------------------------------------------------------- */
 document.addEventListener("DOMContentLoaded", () => {
     iniciarMapa();
     cargarInicial();

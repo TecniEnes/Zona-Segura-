@@ -46,6 +46,26 @@ periodo) y el contenedor del mapa. La lógica vive en mapa.js.
   </div>
 
   <div id="mapa" class="border rounded shadow-sm"></div>
+
+  {# === Panel "Total por clasificación" ====================== #}
+  <div class="row g-3 mt-4">
+    <div class="col-lg-7">
+      <div class="d-flex justify-content-between align-items-end mb-2">
+        <h2 class="h5 mb-0">Total por clasificación de delito</h2>
+        <span id="titulo-panel" class="text-muted small">Michoacán (todos los municipios)</span>
+      </div>
+      <div id="tabla-totales" class="border rounded p-3 bg-white small">
+        Cargando…
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <h2 class="h5 mb-2">Detalle al hacer click</h2>
+      <div id="detalle-click" class="border rounded p-3 bg-light small">
+        <em class="text-muted">Haz click en un municipio del mapa para
+        ver su desglose por delito.</em>
+      </div>
+    </div>
+  </div>
 {% endblock %}
 
 {% block extra_js %}
@@ -54,13 +74,13 @@ periodo) y el contenedor del mapa. La lógica vive en mapa.js.
           crossorigin=""></script>
   <script>
     // URLs generadas por Django (no hardcodear rutas en el JS).
-    window.URL_GEOJSON    = "{% static 'michoacan/geo/michoacan.geojson' %}";
+    window.URL_GEOJSON      = "{% static 'michoacan/geo/michoacan.geojson' %}";
     window.URL_API_DELITOS  = "{% url 'michoacan:api_delitos' %}";
     window.URL_API_PERIODOS = "{% url 'michoacan:api_periodos' %}";
-    // El JS reemplaza __ID__ y __PERIODO__ al hacer fetch.
-    window.URL_API_REGS = "/michoacan/api/registros/__ID__/?periodo=__PERIODO__";
+    window.URL_API_REGS     = "/michoacan/api/registros/__ID__/?periodo=__PERIODO__";
+    window.URL_API_TOTALES  = "/michoacan/api/totales/?periodo=__PERIODO__&cve_entidad=16";
     // Periodo inicial sugerido por la vista (el más reciente cargado).
-    window.PERIODO_INICIAL = "{{ periodo_inicial }}";
+    window.PERIODO_INICIAL  = "{{ periodo_inicial }}";
   </script>
   <script src="{% static 'michoacan/js/mapa.js' %}"></script>
 {% endblock %}
