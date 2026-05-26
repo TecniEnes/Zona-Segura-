@@ -21,7 +21,7 @@ from django.db.models import Sum
 from django.http import JsonResponse
 from django.shortcuts import render
 
-from .models import Entidad, Delito, RegistroDelito
+from .models import Entidad, Municipio, Delito, RegistroDelito
 
 
 # Clave INEGI de Michoacán de Ocampo. Las vistas/APIs específicas de
