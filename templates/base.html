@@ -1,18 +1,20 @@
-{# =====================================================================
-   Plantilla base del proyecto Zona Segura v2.
+{% comment %}
+=====================================================================
+Plantilla base del proyecto Zona Segura v2.
 
-   Define la estructura HTML común (cabecera, navbar, footer) que las
-   demás páginas heredan con {% extends "base.html" %}. Carga Bootstrap
-   5 desde CDN para no tener que mantener archivos estáticos propios.
+Define la estructura HTML común (cabecera, navbar, footer) que las
+demás páginas heredan con extends "base.html". Carga Bootstrap 5
+desde CDN para no tener que mantener archivos estáticos propios.
 
-   Bloques que las páginas hijas pueden sobrescribir:
-     - title:        título de la pestaña
-     - extra_css:    <link> o <style> adicionales
-     - brand:        texto del navbar
-     - nav_items:    links de navegación
-     - content:      contenido principal de la página
-     - extra_js:     <script> adicionales al final del body
-   ===================================================================== #}
+Bloques que las páginas hijas pueden sobrescribir:
+  - title:        título de la pestaña
+  - extra_css:    <link> o <style> adicionales
+  - brand:        texto del navbar
+  - nav_items:    links de navegación
+  - content:      contenido principal de la página
+  - extra_js:     <script> adicionales al final del body
+=====================================================================
+{% endcomment %}
 <!DOCTYPE html>
 <html lang="es">
 <head>

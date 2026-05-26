@@ -1,14 +1,16 @@
-{# =====================================================================
-   Página principal del mapa coroplético de Michoacán.
-
-   Hereda de base.html. Inyecta:
-     - Hoja de estilos de Leaflet (mapas) desde CDN.
-     - Un selector <select> que se llena por JS con los tipos de delito.
-     - El contenedor <div id="mapa"> donde Leaflet pinta el mapa.
-     - El script mapa.js que orquesta todo (carga GeoJSON, hace fetch
-       a las APIs y colorea los municipios según la tasa).
-   ===================================================================== #}
 {% extends "base.html" %}
+{% comment %}
+=====================================================================
+Página principal del mapa coroplético de Michoacán.
+
+Hereda de base.html. Inyecta:
+  - Hoja de estilos de Leaflet (mapas) desde CDN.
+  - Un selector <select> que se llena por JS con los tipos de delito.
+  - El contenedor <div id="mapa"> donde Leaflet pinta el mapa.
+  - El script mapa.js que orquesta todo (carga GeoJSON, hace fetch
+    a las APIs y colorea los municipios según la tasa).
+=====================================================================
+{% endcomment %}
 {% load static %}
 
 {% block title %}Mapa de delitos — Michoacán {{ periodo }}{% endblock %}
