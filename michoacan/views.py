@@ -1,60 +1,88 @@
 # =====================================================================
 # Vistas de la app "michoacan".
 #
-# Hay 4 vistas, todas funciones simples (no Class-Based Views) para
-# que sean fáciles de leer:
+# Hay 2 vistas HTML + 5 endpoints JSON, todas como funciones simples
+# (sin Class-Based Views) para que sean fáciles de leer.
 #
-#   1) vista_mapa            -> renderiza el template HTML del mapa.
-#   2) api_municipios        -> JSON con los 114 municipios.
-#   3) api_delitos           -> JSON con los 17 tipos de delito.
-#   4) api_registros_delito  -> JSON con {cve_inegi: {carpetas, tasa}}
-#                               para un delito dado (lo usa el frontend
-#                               para colorear el mapa).
+# HTML:
+#   1) vista_mapa             -> /michoacan/           (mapa municipal MX-Michoacán)
+#   2) vista_nacional         -> /michoacan/nacional/  (mapa nacional, 32 entidades)
 #
-# Las APIs devuelven JsonResponse — no necesitamos DRF por la simpleza
-# del esquema (lectura pura, sin POST).
+# JSON:
+#   3) api_entidades          -> /michoacan/api/entidades/
+#   4) api_delitos            -> /michoacan/api/delitos/
+#   5) api_periodos           -> /michoacan/api/periodos/
+#   6) api_registros_delito   -> /michoacan/api/registros/<id_delito>/?periodo=
+#   7) api_registros_nacional -> /michoacan/api/nacional/registros/<id_delito>/?periodo=
+#
+# Las APIs devuelven JsonResponse — no necesitamos DRF.
 # =====================================================================
+from django.db.models import Sum
 from django.http import JsonResponse
 from django.shortcuts import render
 
-from .models import Municipio, Delito, RegistroDelito
+from .models import Entidad, Delito, RegistroDelito
 
 
-# Periodo por defecto cuando el cliente no especifica uno.
-# El dataset actual solo tiene este periodo cargado.
-PERIODO_DEFECTO = "2026-04"
+# Clave INEGI de Michoacán de Ocampo. Las vistas/APIs específicas de
+# Michoacán filtran por esta clave para no depender del nombre.
+CVE_MICHOACAN = 16
 
+
+# -------------------------------------------------------------------
+# Helpers
+# -------------------------------------------------------------------
+
+def _periodo_default():
+    """Devuelve el periodo más reciente cargado en la DB, o None."""
+    return (
+        RegistroDelito.objects
+        .order_by("-periodo")
+        .values_list("periodo", flat=True)
+        .first()
+    )
+
+
+# -------------------------------------------------------------------
+# Vistas HTML
+# -------------------------------------------------------------------
 
 def vista_mapa(request):
-    """Renderiza la página del mapa coroplético de Michoacán.
-
-    El template incluye Leaflet (desde CDN) y un selector de delito;
-    el JavaScript hace los fetches a las APIs de abajo.
-    """
-    # Contexto enviado al template: solo el periodo, para mostrarlo
-    # como subtítulo. Los demás datos los carga el JS por AJAX.
-    contexto = {"periodo": PERIODO_DEFECTO}
+    """Mapa coroplético de los municipios de Michoacán."""
+    contexto = {
+        "periodo_inicial": _periodo_default() or "",
+        "vista_activa": "michoacan",
+    }
     return render(request, "michoacan/mapa.html", contexto)
 
 
-def api_municipios(request):
-    """GET /michoacan/api/municipios/
+def vista_nacional(request):
+    """Mapa coroplético de las 32 entidades federativas."""
+    contexto = {
+        "periodo_inicial": _periodo_default() or "",
+        "vista_activa": "nacional",
+    }
+    return render(request, "michoacan/nacional.html", contexto)
 
-    Devuelve la lista completa de municipios de Michoacán con su
-    clave INEGI (para hacer match con el GeoJSON) y su nombre.
-    """
-    # .values(...) genera una lista de diccionarios directamente,
-    # más eficiente que instanciar modelos completos.
-    datos = list(Municipio.objects.values("cve_inegi", "nombre"))
-    return JsonResponse({"municipios": datos})
+
+# -------------------------------------------------------------------
+# APIs JSON — catálogos
+# -------------------------------------------------------------------
+
+def api_entidades(request):
+    """GET /michoacan/api/entidades/
+    Devuelve las 32 entidades federativas (cve INEGI + nombre)."""
+    datos = list(
+        Entidad.objects
+        .values("cve_inegi", "nombre")
+        .order_by("nombre")
+    )
+    return JsonResponse({"entidades": datos})
 
 
 def api_delitos(request):
     """GET /michoacan/api/delitos/
-
-    Devuelve la lista de tipos de delito (17), incluyendo el
-    flag es_total_agregado para que el frontend lo marque distinto.
-    """
+    Devuelve los 17 tipos de delito (1 marcado como agregado)."""
     datos = list(
         Delito.objects
         .values("id_delito", "nombre", "es_total_agregado")
@@ -63,28 +91,42 @@ def api_delitos(request):
     return JsonResponse({"delitos": datos})
 
 
+def api_periodos(request):
+    """GET /michoacan/api/periodos/
+    Devuelve la lista de periodos disponibles en la DB (formato YYYY-MM),
+    ordenados del más reciente al más antiguo. Sirve para llenar el
+    selector de "año/mes" del frontend.
+    """
+    periodos = list(
+        RegistroDelito.objects
+        .values_list("periodo", flat=True)
+        .distinct()
+        .order_by("-periodo")
+    )
+    return JsonResponse({"periodos": periodos})
+
+
+# -------------------------------------------------------------------
+# APIs JSON — registros (Michoacán a nivel municipio)
+# -------------------------------------------------------------------
+
 def api_registros_delito(request, id_delito):
-    """GET /michoacan/api/registros/<id_delito>/?periodo=2026-04
+    """GET /michoacan/api/registros/<id_delito>/?periodo=YYYY-MM
 
-    Devuelve un diccionario indexado por cve_inegi del municipio
-    con sus métricas (carpetas, tasa) para el delito y periodo
-    pedidos. Es la consulta que dispara el coloreado del mapa.
+    Devuelve para Michoacán: por cada municipio, sus métricas (carpetas
+    + tasa por 100k) del delito y periodo elegidos.
 
-    Forma:
         {
-            "periodo": "2026-04",
-            "delito": {"id_delito": 1100, "nombre": "Homicidio doloso"},
-            "registros": {
-                "16001": {"carpetas": 3,  "tasa": 8.45,  "municipio": "Acuitzio"},
-                "16002": {"carpetas": 27, "tasa": 32.10, "municipio": "Aguililla"},
-                ...
-            }
+          "periodo": "2026-04",
+          "delito": {"id_delito": 1100, "nombre": "Homicidio doloso"},
+          "registros": {
+            "16001": {"carpetas": 3, "tasa": 8.45, "municipio": "Acuitzio"},
+            ...
+          }
         }
     """
-    # Periodo opcional por query string (?periodo=YYYY-MM).
-    periodo = request.GET.get("periodo", PERIODO_DEFECTO)
+    periodo = request.GET.get("periodo") or _periodo_default()
 
-    # Validamos que exista el delito (404 limpio si no).
     try:
         delito = Delito.objects.get(id_delito=id_delito)
     except Delito.DoesNotExist:
@@ -93,11 +135,14 @@ def api_registros_delito(request, id_delito):
             status=404,
         )
 
-    # select_related trae el municipio en el mismo SELECT (evita N+1).
     qs = (
         RegistroDelito.objects
         .select_related("municipio")
-        .filter(delito=delito, periodo=periodo)
+        .filter(
+            delito=delito,
+            periodo=periodo,
+            municipio__entidad__cve_inegi=CVE_MICHOACAN,
+        )
     )
 
     registros = {
@@ -105,6 +150,67 @@ def api_registros_delito(request, id_delito):
             "carpetas": r.carpetas,
             "tasa": r.tasa,
             "municipio": r.municipio.nombre,
+        }
+        for r in qs
+    }
+
+    return JsonResponse({
+        "periodo": periodo,
+        "delito": {
+            "id_delito": delito.id_delito,
+            "nombre": delito.nombre,
+            "es_total_agregado": delito.es_total_agregado,
+        },
+        "registros": registros,
+    })
+
+
+# -------------------------------------------------------------------
+# APIs JSON — registros (nacional a nivel entidad)
+# -------------------------------------------------------------------
+
+def api_registros_nacional(request, id_delito):
+    """GET /michoacan/api/nacional/registros/<id_delito>/?periodo=YYYY-MM
+
+    Devuelve para cada una de las 32 entidades el TOTAL de carpetas del
+    delito y periodo elegidos. Como el CSV de la ONC trae datos a nivel
+    municipio, agregamos con SUM por entidad. La tasa también se promedia
+    (ponderar por población sería más correcto pero el CSV no la trae).
+
+        {
+          "periodo": "2026-04",
+          "delito": {"id_delito": 1100, "nombre": "Homicidio doloso"},
+          "registros": {
+            "16": {"carpetas": 187, "entidad": "Michoacán de Ocampo"},
+            ...
+          }
+        }
+    """
+    periodo = request.GET.get("periodo") or _periodo_default()
+
+    try:
+        delito = Delito.objects.get(id_delito=id_delito)
+    except Delito.DoesNotExist:
+        return JsonResponse(
+            {"error": f"No existe el delito con id_delito={id_delito}"},
+            status=404,
+        )
+
+    # Agregación por entidad: SUM(carpetas) de todos sus municipios.
+    qs = (
+        RegistroDelito.objects
+        .filter(delito=delito, periodo=periodo)
+        .values(
+            "municipio__entidad__cve_inegi",
+            "municipio__entidad__nombre",
+        )
+        .annotate(total_carpetas=Sum("carpetas"))
+    )
+
+    registros = {
+        str(r["municipio__entidad__cve_inegi"]): {
+            "carpetas": r["total_carpetas"],
+            "entidad": r["municipio__entidad__nombre"],
         }
         for r in qs
     }

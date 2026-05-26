@@ -1,71 +1,66 @@
 {% extends "base.html" %}
+{% load static %}
 {% comment %}
 =====================================================================
-Página principal del mapa coroplético de Michoacán.
-
-Hereda de base.html. Inyecta:
-  - Hoja de estilos de Leaflet (mapas) desde CDN.
-  - Un selector <select> que se llena por JS con los tipos de delito.
-  - El contenedor <div id="mapa"> donde Leaflet pinta el mapa.
-  - El script mapa.js que orquesta todo (carga GeoJSON, hace fetch
-    a las APIs y colorea los municipios según la tasa).
+Mapa coroplético de Michoacán a nivel municipio.
+Hereda de base.html. Inyecta Leaflet (CDN), 3 selectores (delito,
+periodo) y el contenedor del mapa. La lógica vive en mapa.js.
 =====================================================================
 {% endcomment %}
-{% load static %}
 
-{% block title %}Mapa de delitos — Michoacán {{ periodo }}{% endblock %}
+{% block title %}Mapa de delitos — Michoacán{% endblock %}
 
 {% block extra_css %}
-  {# Leaflet desde CDN: librería estándar para mapas interactivos #}
-  <link
-    rel="stylesheet"
-    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
-    crossorigin=""
-  />
-  {# Estilos propios para el mapa y la leyenda #}
+  <link rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin="" />
   <link rel="stylesheet" href="{% static 'michoacan/css/mapa.css' %}" />
 {% endblock %}
 
 {% block content %}
-  <h1 class="h3 mb-3">Delitos en Michoacán</h1>
-  <p class="text-muted">Periodo: <strong>{{ periodo }}</strong> · Fuente: ONC.</p>
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Delitos en Michoacán</h1>
+    <span class="text-muted small">Fuente: ONC · nivel municipio (113)</span>
+  </div>
 
   <div class="row g-3 mb-3">
-    {# Selector de delito: se llena por JS desde /api/delitos/ #}
-    <div class="col-md-6">
+    <div class="col-md-5">
       <label for="selector-delito" class="form-label small mb-1">Tipo de delito</label>
       <select id="selector-delito" class="form-select">
         <option>Cargando...</option>
       </select>
     </div>
-    {# Cajita con un resumen rápido (mín/máx/promedio) del delito seleccionado #}
-    <div class="col-md-6">
+    <div class="col-md-3">
+      <label for="selector-periodo" class="form-label small mb-1">Periodo (año-mes)</label>
+      <select id="selector-periodo" class="form-select">
+        <option>Cargando...</option>
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small mb-1 d-block">Resumen</label>
       <div id="resumen" class="border rounded p-2 small bg-light">
         Selecciona un delito para ver el mapa.
       </div>
     </div>
   </div>
 
-  {# Contenedor donde Leaflet renderiza el mapa. La altura va en mapa.css #}
   <div id="mapa" class="border rounded shadow-sm"></div>
 {% endblock %}
 
 {% block extra_js %}
-  {# Librería Leaflet desde CDN #}
-  <script
-    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
-    crossorigin=""
-  ></script>
-  {# Variables que el JS necesita para construir URLs de la API #}
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+          crossorigin=""></script>
   <script>
-    // URLs base — generadas por Django para no hardcodearlas en el JS.
+    // URLs generadas por Django (no hardcodear rutas en el JS).
     window.URL_GEOJSON    = "{% static 'michoacan/geo/michoacan.geojson' %}";
-    window.URL_API_DELITOS = "{% url 'michoacan:api_delitos' %}";
-    // El JS reemplaza el __ID__ con el id_delito real al hacer fetch.
-    window.URL_API_REGS    = "/michoacan/api/registros/__ID__/?periodo={{ periodo }}";
+    window.URL_API_DELITOS  = "{% url 'michoacan:api_delitos' %}";
+    window.URL_API_PERIODOS = "{% url 'michoacan:api_periodos' %}";
+    // El JS reemplaza __ID__ y __PERIODO__ al hacer fetch.
+    window.URL_API_REGS = "/michoacan/api/registros/__ID__/?periodo=__PERIODO__";
+    // Periodo inicial sugerido por la vista (el más reciente cargado).
+    window.PERIODO_INICIAL = "{{ periodo_inicial }}";
   </script>
-  {# Nuestro script principal #}
   <script src="{% static 'michoacan/js/mapa.js' %}"></script>
 {% endblock %}

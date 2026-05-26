@@ -1,43 +1,51 @@
-# GeoJSON de municipios de Michoacán
+# GeoJSON para los mapas coropléticos
 
-El archivo `michoacan.geojson` debe colocarse en este directorio. El frontend
-(`mapa.js`) espera que cada `feature` tenga:
+Coloca dos archivos en este directorio. Ninguno está versionado en el repo
+(son grandes); se descargan durante el deploy.
 
-- `properties.CVEGEO` (string de 5 dígitos: estado + municipio, ej. `"16001"`).
-- `properties.NOMGEO` (nombre legible del municipio).
+## 1) `michoacan.geojson` (113 municipios de Michoacán)
 
-Estos son los nombres estándar del **Marco Geoestadístico INEGI 2020**.
+Usado por `mapa.js`. El frontend espera `properties.CVEGEO` con la clave
+INEGI de 5 dígitos (`16001` … `16113`).
 
-## Fuentes recomendadas
-
-### Opción A — INEGI (oficial)
-
-1. Descargar el Marco Geoestadístico:
-   <https://www.inegi.org.mx/temas/mg/>
-2. Tomar la capa municipal (`mun.shp`).
-3. Filtrar `CVE_ENT = '16'` (Michoacán) y exportar a GeoJSON con QGIS o:
-   ```bash
-   ogr2ogr -f GeoJSON michoacan.geojson mun.shp -where "CVE_ENT='16'"
-   ```
-
-### Opción B — PhantomInsights/mexico-geojson (más simple, CC-BY)
+### Fuente (recomendada): PhantomInsights
 
 ```bash
-cd michoacan/static/michoacan/geo
-curl -L -o mexico.json \
-  https://raw.githubusercontent.com/PhantomInsights/mexico-geojson/main/2022/states/16.json
-mv mexico.json michoacan.geojson
+curl -L -sS -o michoacan.geojson \
+  "https://raw.githubusercontent.com/PhantomInsights/mexico-geojson/main/2022/states/Michoac%C3%A1n%20de%20Ocampo.json"
 ```
 
-Si los nombres de propiedades difieren (`cvegeo` minúscula, `CVE_MUN`, etc.),
-el JS ya los maneja como fallback — revisar `mapa.js` líneas 100-120.
-
-## Verificación
-
-Después de colocar el archivo:
+### Verificación
 
 ```bash
-python -c "import json; g=json.load(open('michoacan.geojson')); print('Features:', len(g['features'])); print('Primera prop:', list(g['features'][0]['properties'].keys()))"
+python -c "import json; g=json.load(open('michoacan.geojson')); \
+  print('features:', len(g['features'])); \
+  print('primera prop:', g['features'][0]['properties'])"
+# → features: 113
+# → properties incluye CVEGEO, NOMGEO, CVE_ENT, CVE_MUN, ...
 ```
 
-Debe imprimir ~114 features y mostrar `CVEGEO` (o equivalente) entre las propiedades.
+## 2) `mexico-estados.geojson` (32 entidades federativas)
+
+Usado por `mapa_nacional.js`. El frontend espera `properties.state_code`
+(entero 1..32, formato INEGI).
+
+### Fuente (recomendada): strotgen/mexico-leaflet
+
+```bash
+curl -L -sS -o mexico-estados.geojson \
+  "https://raw.githubusercontent.com/strotgen/mexico-leaflet/master/states.geojson"
+```
+
+### Verificación
+
+```bash
+python -c "import json; g=json.load(open('mexico-estados.geojson')); \
+  print('features:', len(g['features'])); \
+  print('primera prop:', g['features'][0]['properties'])"
+# → features: 32
+# → properties: {'id': None, 'state_code': 9, 'state_name': 'Distrito Federal'}
+```
+
+El JS también acepta `CVE_ENT`/`cve_ent` como fallback si en el futuro se
+sustituye el archivo por uno del Marco Geoestadístico INEGI.

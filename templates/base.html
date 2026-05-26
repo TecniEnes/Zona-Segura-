@@ -33,15 +33,20 @@ Bloques que las páginas hijas pueden sobrescribir:
 </head>
 <body class="d-flex flex-column min-vh-100">
 
+  {# vista_activa lo manda la vista Python ("nacional" o "michoacan")
+     para que el link correspondiente se vea resaltado. #}
   <!-- ===== NAVBAR ===== -->
   <nav class="navbar navbar-dark bg-dark">
     <div class="container">
-      <a class="navbar-brand fw-bold" href="/michoacan/">
-        {% block brand %}Zona Segura — Michoacán{% endblock %}
+      <a class="navbar-brand fw-bold" href="/michoacan/nacional/">
+        {% block brand %}Zona Segura{% endblock %}
       </a>
       <div>
         {% block nav_items %}
-          <a class="text-light text-decoration-none small me-3" href="/michoacan/">Mapa</a>
+          <a class="text-light text-decoration-none small me-3 {% if vista_activa == 'nacional' %}fw-bold text-decoration-underline{% endif %}"
+             href="/michoacan/nacional/">Nacional</a>
+          <a class="text-light text-decoration-none small me-3 {% if vista_activa == 'michoacan' %}fw-bold text-decoration-underline{% endif %}"
+             href="/michoacan/">Michoacán</a>
           <a class="text-light text-decoration-none small" href="/admin/">Admin</a>
         {% endblock %}
       </div>

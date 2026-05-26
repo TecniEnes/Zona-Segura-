@@ -3,25 +3,48 @@
 # Se incluyen desde testing/urls.py bajo el prefijo /michoacan/.
 #
 # Rutas finales (asumiendo prefijo /michoacan/):
-#   /michoacan/                         -> vista_mapa (HTML)
-#   /michoacan/api/municipios/          -> api_municipios (JSON)
-#   /michoacan/api/delitos/             -> api_delitos (JSON)
-#   /michoacan/api/registros/<id>/      -> api_registros_delito (JSON)
+#
+#   HTML
+#   ----
+#   /michoacan/                              -> vista_mapa      (Michoacán municipal)
+#   /michoacan/nacional/                     -> vista_nacional  (32 entidades)
+#
+#   JSON (catálogos)
+#   ----------------
+#   /michoacan/api/entidades/                -> 32 entidades
+#   /michoacan/api/delitos/                  -> 17 delitos
+#   /michoacan/api/periodos/                 -> periodos disponibles
+#
+#   JSON (registros)
+#   ----------------
+#   /michoacan/api/registros/<id>/           -> registros Michoacán por municipio
+#   /michoacan/api/nacional/registros/<id>/  -> registros agregados por entidad
 # =====================================================================
 from django.urls import path
 
 from . import views
 
-# El namespace permite usar {% url 'michoacan:mapa' %} en templates.
 app_name = "michoacan"
 
 urlpatterns = [
+    # --- Vistas HTML ---
     path("", views.vista_mapa, name="mapa"),
-    path("api/municipios/", views.api_municipios, name="api_municipios"),
+    path("nacional/", views.vista_nacional, name="nacional"),
+
+    # --- APIs JSON: catálogos ---
+    path("api/entidades/", views.api_entidades, name="api_entidades"),
     path("api/delitos/", views.api_delitos, name="api_delitos"),
+    path("api/periodos/", views.api_periodos, name="api_periodos"),
+
+    # --- APIs JSON: registros ---
     path(
         "api/registros/<int:id_delito>/",
         views.api_registros_delito,
         name="api_registros",
+    ),
+    path(
+        "api/nacional/registros/<int:id_delito>/",
+        views.api_registros_nacional,
+        name="api_registros_nacional",
     ),
 ]

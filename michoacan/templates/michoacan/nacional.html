@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %}
+=====================================================================
+Mapa coroplético nacional a nivel entidad federativa (32).
+Suma carpetas por estado para el delito y periodo seleccionados.
+=====================================================================
+{% endcomment %}
+
+{% block title %}Mapa nacional de delitos{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin="" />
+  <link rel="stylesheet" href="{% static 'michoacan/css/mapa.css' %}" />
+{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Delitos por entidad federativa</h1>
+    <span class="text-muted small">Fuente: ONC · nivel estado (32 entidades)</span>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-md-5">
+      <label for="selector-delito" class="form-label small mb-1">Tipo de delito</label>
+      <select id="selector-delito" class="form-select">
+        <option>Cargando...</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label for="selector-periodo" class="form-label small mb-1">Periodo (año-mes)</label>
+      <select id="selector-periodo" class="form-select">
+        <option>Cargando...</option>
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small mb-1 d-block">Resumen</label>
+      <div id="resumen" class="border rounded p-2 small bg-light">
+        Selecciona un delito para ver el mapa.
+      </div>
+    </div>
+  </div>
+
+  <div id="mapa" class="border rounded shadow-sm"></div>
+{% endblock %}
+
+{% block extra_js %}
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+          crossorigin=""></script>
+  <script>
+    window.URL_GEOJSON_NAC  = "{% static 'michoacan/geo/mexico-estados.geojson' %}";
+    window.URL_API_DELITOS  = "{% url 'michoacan:api_delitos' %}";
+    window.URL_API_PERIODOS = "{% url 'michoacan:api_periodos' %}";
+    window.URL_API_REGS_NAC = "/michoacan/api/nacional/registros/__ID__/?periodo=__PERIODO__";
+    window.PERIODO_INICIAL  = "{{ periodo_inicial }}";
+  </script>
+  <script src="{% static 'michoacan/js/mapa_nacional.js' %}"></script>
+{% endblock %}
