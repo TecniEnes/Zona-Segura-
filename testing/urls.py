@@ -19,9 +19,7 @@ from django.urls import include, path
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    # App heredada del curso (descarga CSV remoto en caliente). Se mantiene
-    # como referencia académica de la versión anterior del proyecto.
-    path('polls/', include("polls.urls")),
-    # App nueva v2: mapa coroplético de delitos en Michoacán.
+    # App principal: mapa coroplético de delitos.
+    # Bajo este prefijo viven tanto el mapa nacional como el de Michoacán.
     path('michoacan/', include("michoacan.urls")),
 ]

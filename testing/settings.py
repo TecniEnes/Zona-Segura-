@@ -49,9 +49,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    # --- Apps del proyecto ---
-    'polls',       # heredada: descarga CSV remoto, sirve como referencia
-    'michoacan',   # nueva v2: mapa coroplético de delitos
+    # --- App del proyecto ---
+    'michoacan',   # mapa coroplético de delitos (nacional + Michoacán)
 ]
 
 MIDDLEWARE = [

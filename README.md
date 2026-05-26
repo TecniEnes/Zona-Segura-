@@ -1,5 +1,7 @@
 # Proyecto Zona Segura — TecniEnes
 
+Mapa coroplético interactivo de delitos en México con foco en Michoacán.
+
 **Materia:** Cómputo en la Nube — ENES Morelia, UNAM
 
 **Equipo:**
@@ -7,61 +9,58 @@
 - Pablo Adolfo Mijangos Pimienta — Developer
 - Roman Yair Ortega Mendoza — Tester
 
----
-
-## Versiones del proyecto
+## Versiones del repositorio
 
 | Versión | Rama | Estado | Descripción |
 |---|---|---|---|
-| **v1** | `main` | Histórica | Apps `polls`, `core`, `xrayflares`. Descarga el CSV de homicidios en cada request y renderiza HTML inline. Sirve como referencia académica. |
-| **v2** | `v2-michoacan` | **Activa** | App nueva `michoacan/`: mapa coroplético de los 114 municipios de Michoacán con datos del Observatorio Nacional Ciudadano (ONC), persistidos en PostgreSQL. |
+| v1 | `main` | Histórica | Apps de ejemplo del curso (polls, core, xrayflares) que descargaban un CSV remoto en cada request. Se conserva como referencia académica. |
+| **v2** | `v2-michoacan` | **Activa** | Reescritura completa: una sola app `michoacan/`, PostgreSQL, mapa coroplético Leaflet, vista nacional y vista de Michoacán a nivel municipio. |
 
-Ambas versiones coexisten en el repo: las apps viejas no se eliminan.
+## ¿Qué hace v2?
 
----
+Dos mapas coropléticos interactivos basados en datos del **Observatorio Nacional Ciudadano (ONC)**:
 
-## v2 — Mapa coroplético de Michoacán
+1. **Mapa nacional** (`/michoacan/nacional/`) — pinta las **32 entidades federativas** según el número total de carpetas de investigación abiertas para el tipo de delito seleccionado.
+2. **Mapa de Michoacán** (`/michoacan/`) — pinta los **113 municipios** de Michoacán según la tasa por 100k habitantes para el delito y periodo elegidos.
 
-### ¿Qué hace?
+Ambos mapas:
+- Selector dinámico de **tipo de delito** (17 categorías ONC).
+- Selector de **periodo** (preparado para múltiples snapshots; hoy `2026-04`).
+- Visualización acotada al territorio mexicano.
+- Tooltip con métricas al pasar el cursor.
+- Escala de color adaptativa (cuantiles) con leyenda dinámica.
 
-Muestra un mapa interactivo (Leaflet) de los **114 municipios de Michoacán**
-coloreado por la tasa de delitos por cada 100,000 habitantes. El usuario
-puede cambiar el tipo de delito (17 categorías de la ONC: homicidio doloso,
-feminicidio, extorsión, robos, violencia familiar, etc.) y el mapa
-recolorea en menos de un segundo.
-
-### Fuente de datos
+## Fuente de datos
 
 | Campo | Descripción |
 |---|---|
 | Origen | Observatorio Nacional Ciudadano (ONC) — `delitosmexico.onc.org.mx` |
 | Distribución | CSV `onc-datos-abiertos.csv` (42,670 filas, 32 entidades) |
-| Periodo cargado | **2026-04** (snapshot mensual) |
+| Periodo cargado | `2026-04` (snapshot mensual) |
 | Variables | Municipio (INEGI), tipo de delito, carpetas, tasa /100k habitantes |
-| Filas para Michoacán | 1,938 (114 municipios × 17 delitos × 1 periodo) |
+| GeoJSON municipios MX (Michoacán) | [`PhantomInsights/mexico-geojson`](https://github.com/PhantomInsights/mexico-geojson) — CC-BY |
+| GeoJSON estados MX | [`strotgen/mexico-leaflet`](https://github.com/strotgen/mexico-leaflet) |
 
-### Arquitectura
+## Arquitectura
 
 ```
-EC2 ubuntu@3.210.28.15  (puerto 6285)
-   ├── gunicorn + Django (app michoacan/)
-   ├── PostgreSQL (DB: zona_segura)
-   └── GeoJSON municipios Michoacán (INEGI, servido como static)
+EC2 ubuntu@3.210.28.15 (puerto 6285)
+   ├── gunicorn + Django 5.2 (app michoacan/)
+   ├── PostgreSQL 16 (DB: zona_segura)
+   ├── WhiteNoise sirve GeoJSON + JS + CSS
+   └── tmux + linger para persistencia
 ```
-
-### Tecnologías
 
 | Componente | Tecnología |
 |---|---|
-| Backend | Django 5.2 / Python 3 |
-| Base de datos | PostgreSQL 14+ (en la misma EC2) |
-| Ingesta de datos | `csv` estándar + comandos de management Django |
-| Frontend | Leaflet 1.9 + Bootstrap 5 (ambos CDN) |
-| Servidor | gunicorn (2 workers) |
-| Infraestructura | AWS EC2 (Ubuntu) |
+| Backend | Django 5.2 / Python 3.12 |
+| Base de datos | PostgreSQL 16 (en la misma EC2, TCP loopback) |
+| Frontend | Leaflet 1.9 + Bootstrap 5 (CDN, sin npm) |
+| Servidor | gunicorn 26 + WhiteNoise |
+| Infraestructura | AWS EC2 (Ubuntu 24.04) |
 | Control de versiones | Git / GitHub (rama `v2-michoacan`) |
 
-### Quick start (local con SQLite, sin Postgres)
+## Quick start local
 
 ```bash
 git clone https://github.com/TecniEnes/Zona-Segura-.git
@@ -71,7 +70,7 @@ git checkout v2-michoacan
 python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
 
-# Modo desarrollo sin Postgres:
+# Para desarrollo sin Postgres, usa SQLite:
 echo "DB_ENGINE=sqlite" > .env
 python manage.py migrate
 python manage.py limpiar_csv
@@ -79,45 +78,51 @@ python manage.py importar_csv
 python manage.py runserver 0.0.0.0:6285
 ```
 
-Abrir: <http://localhost:6285/michoacan/>
+Abre <http://localhost:6285/michoacan/> (mapa Michoacán) o <http://localhost:6285/michoacan/nacional/> (mapa nacional).
 
-### Deploy en EC2 (Postgres real)
+## Deploy en EC2
 
-Ver [`docs/05-deploy-ec2.md`](docs/05-deploy-ec2.md) para el procedimiento
-completo paso a paso.
-
-### Documentación
-
-| Documento | Tema |
-|---|---|
-| [`docs/00-arquitectura.md`](docs/00-arquitectura.md) | Diagrama y decisiones de diseño |
-| [`docs/01-limpieza-csv.md`](docs/01-limpieza-csv.md) | Comandos de limpieza e ingesta |
-| [`docs/02-modelo-datos.md`](docs/02-modelo-datos.md) | Modelos Django y admin |
-| [`docs/03-api-vistas.md`](docs/03-api-vistas.md) | Vistas y endpoints JSON |
-| [`docs/04-frontend-mapa.md`](docs/04-frontend-mapa.md) | Mapa Leaflet y JS |
-| [`docs/05-deploy-ec2.md`](docs/05-deploy-ec2.md) | Despliegue paso a paso |
-| [`docs/reportes-equipo/`](docs/reportes-equipo/) | Reporte individual de cada integrante |
-
----
+Procedimiento completo paso a paso en [`docs/05-deploy-ec2.md`](docs/05-deploy-ec2.md).
 
 ## Estructura del repositorio
 
 ```
-Zona-Segura-/
-├── michoacan/              ← APP NUEVA v2 (mapa coroplético)
-│   ├── models.py           — Municipio, Delito, RegistroDelito
-│   ├── views.py            — vista mapa + 3 endpoints JSON
+Zona-Segura-/  (rama v2-michoacan)
+├── michoacan/                        ← App principal
+│   ├── models.py                     — Entidad, Municipio, Delito, RegistroDelito
+│   ├── views.py                      — vistas (Michoacán + nacional) + 5 APIs JSON
 │   ├── urls.py
+│   ├── admin.py
 │   ├── management/commands/
-│   │   ├── limpiar_csv.py  — filtra y repara el CSV de la ONC
-│   │   └── importar_csv.py — vuelca a la DB de forma idempotente
-│   ├── static/michoacan/   — JS Leaflet, CSS, GeoJSON
-│   └── templates/michoacan/mapa.html
-├── polls/, core/, xrayflares/  ← APPS HEREDADAS v1 (sin tocar)
-├── testing/                — settings.py y urls.py del proyecto
-├── data/                   — CSV original y CSV limpio
-├── docs/                   — resúmenes ejecutivos y reportes
-├── templates/base.html     — layout compartido
-├── .env.example            — plantilla de credenciales
-└── requirements.txt
+│   │   ├── limpiar_csv.py            — limpia el CSV (todas las entidades)
+│   │   └── importar_csv.py           — carga a Postgres de forma idempotente
+│   ├── static/michoacan/
+│   │   ├── js/mapa.js                — mapa Michoacán (municipios)
+│   │   ├── js/mapa_nacional.js       — mapa nacional (entidades)
+│   │   ├── css/mapa.css
+│   │   └── geo/                      — GeoJSON municipios + estados
+│   └── templates/michoacan/
+│       ├── mapa.html
+│       └── nacional.html
+├── data/onc-2026-04.csv              — CSV crudo de la ONC
+├── docs/                             — resúmenes ejecutivos + reportes por integrante
+├── scripts/run-gunicorn.sh           — wrapper para tmux en producción
+├── templates/base.html               — layout compartido
+├── testing/                          — proyecto Django (settings, urls, wsgi)
+├── .env.example
+├── requirements.txt
+└── manage.py
 ```
+
+## Documentación
+
+| Doc | Tema |
+|---|---|
+| [`docs/00-arquitectura.md`](docs/00-arquitectura.md) | Diagrama y decisiones |
+| [`docs/01-limpieza-csv.md`](docs/01-limpieza-csv.md) | Comandos de ingesta |
+| [`docs/02-modelo-datos.md`](docs/02-modelo-datos.md) | Esquema de tablas |
+| [`docs/03-api-vistas.md`](docs/03-api-vistas.md) | Endpoints JSON |
+| [`docs/04-frontend-mapa.md`](docs/04-frontend-mapa.md) | Mapa Leaflet de Michoacán |
+| [`docs/05-deploy-ec2.md`](docs/05-deploy-ec2.md) | Despliegue en producción |
+| [`docs/06-vista-nacional.md`](docs/06-vista-nacional.md) | Mapa nacional y selector de periodo |
+| [`docs/reportes-equipo/`](docs/reportes-equipo/) | Reporte individual de cada integrante |

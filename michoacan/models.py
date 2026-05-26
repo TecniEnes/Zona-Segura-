@@ -21,26 +21,53 @@
 from django.db import models
 
 
-class Municipio(models.Model):
-    """Un municipio de Michoacán (114 en total)."""
+class Entidad(models.Model):
+    """Una entidad federativa de México (32 en total). Catálogo a nivel
+    estado, usado por la vista nacional y como agrupador de municipios."""
 
-    # Clave INEGI del municipio (5 dígitos: 16 = Michoacán, los últimos
-    # 3 son el ID municipal). Ejemplo: 16001 = Acuitzio.
+    # Clave INEGI de la entidad (1 a 32). Ejemplo: 16 = Michoacán de Ocampo.
+    cve_inegi = models.IntegerField(unique=True)
+
+    # Nombre legible. En el CSV de la ONC viene sin acentos
+    # ("Michoacan"); aquí guardamos la forma con acentos para el frontend.
+    nombre = models.CharField(max_length=80)
+
+    class Meta:
+        ordering = ["nombre"]
+        verbose_name = "Entidad federativa"
+        verbose_name_plural = "Entidades federativas"
+
+    def __str__(self):
+        return f"{self.nombre} ({self.cve_inegi:02d})"
+
+
+class Municipio(models.Model):
+    """Un municipio. La DB carga los 2,469 municipios del país (todas las
+    entidades) pero el foco del estudio particular es Michoacán (113)."""
+
+    # FK a su entidad federativa. on_delete=PROTECT porque borrar una
+    # entidad y dejar municipios huérfanos sería un bug semántico, no
+    # un caso esperado.
+    entidad = models.ForeignKey(
+        Entidad,
+        on_delete=models.PROTECT,
+        related_name="municipios",
+    )
+
+    # Clave INEGI del municipio (5 dígitos: 2 entidad + 3 municipio).
+    # Ejemplo: 16001 = Acuitzio (Michoacán municipio 001).
     # La marcamos unique para evitar duplicados al re-importar.
     cve_inegi = models.IntegerField(unique=True)
 
-    # Nombre legible del municipio. Lo normalizamos con acentos al
-    # importar (Apatzingan -> Apatzingán) para que se vea bien en el mapa.
+    # Nombre legible del municipio.
     nombre = models.CharField(max_length=120)
 
     class Meta:
-        # Orden por defecto al consultar: alfabético por nombre.
         ordering = ["nombre"]
         verbose_name = "Municipio"
         verbose_name_plural = "Municipios"
 
     def __str__(self):
-        # Representación que aparece en el admin de Django.
         return f"{self.nombre} ({self.cve_inegi})"
 
 

@@ -8,16 +8,22 @@
 #     python manage.py createsuperuser
 # =====================================================================
 from django.contrib import admin
-from .models import Municipio, Delito, RegistroDelito
+from .models import Entidad, Municipio, Delito, RegistroDelito
+
+
+@admin.register(Entidad)
+class EntidadAdmin(admin.ModelAdmin):
+    list_display = ("cve_inegi", "nombre")
+    search_fields = ("nombre",)
+    ordering = ("nombre",)
 
 
 @admin.register(Municipio)
 class MunicipioAdmin(admin.ModelAdmin):
-    # Columnas que se muestran en la vista de lista.
-    list_display = ("cve_inegi", "nombre")
-    # Permite buscar por estos campos en el cuadro superior.
+    list_display = ("cve_inegi", "nombre", "entidad")
     search_fields = ("nombre", "cve_inegi")
-    # Ordenamiento por defecto.
+    list_filter = ("entidad",)
+    list_select_related = ("entidad",)
     ordering = ("nombre",)
 
 
