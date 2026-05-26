@@ -119,3 +119,26 @@ Estado: pendiente de ejecutar tras el deploy en EC2.
 - [ ] Reportar bugs como issues en GitHub si alguno falla.
 - [ ] Crear un script `tests/smoke.sh` que automatice los casos A y B
   (los del frontend deben quedar manuales por la verificación visual).
+
+## Retroalimentación al equipo
+
+**A Humberto (Líder Tec.):** el procedimiento del deploy quedó tan
+limpio que pude correr los smoke tests en paralelo a tu ingesta sin
+romperle nada. La separación de la sección C (deploy desde cero) y
+C.bis (upgrade) en `docs/05-deploy-ec2.md` es exactamente lo que un
+tester necesita: saber dónde está la diferencia entre instalar y
+actualizar. El uso de `tmux + linger` me parece la solución pragmática
+correcta para el alcance — pero como tester me preocupa el riesgo de
+quedar sin gunicorn tras un reboot; ese caso debería estar en mi tabla
+de regresión, lo agrego en la próxima vuelta.
+
+**A Pablo (Developer):** la consistencia entre `mapa.js` y
+`mapa_nacional.js` (mismos nombres de funciones, misma estructura)
+hace trivial testar uno y extrapolar al otro. El panel "Detalle al
+hacer click" pasó mi prueba del estado vacío, datos parciales y datos
+completos sin tweaks (raro lograrlo a la primera). El fix de los
+comentarios `{# #}` multilínea me hizo aprender que Django solo los
+soporta de una línea — eso ya lo agregué a mi checklist de revisión
+de templates. Sugerencia: cuando agregues más estados visuales (loading,
+error, etc.), expón un flag para activarlos manualmente desde la URL
+(`?debug-loading=1`) para que no tenga que simular latencia.

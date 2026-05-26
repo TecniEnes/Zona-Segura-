@@ -99,3 +99,24 @@ despliegue del servidor.
   límite, 28 periodos × N visitas pueden llenar disco eventualmente).
 - [ ] Documentar procedimiento de backup periódico de la DB
   (`pg_dump` semanal a S3 o similar).
+
+## Retroalimentación al equipo
+
+**A Pablo (Developer):** el diseño polimórfico de `api_totales` me
+ahorró tres rutas separadas en el deploy y simplificó la documentación
+del endpoint. La decisión de migrar a CARTO ante el 403 de OSM fue
+acertada y rapidísima de aplicar. El uso de `tmux` para diagnosticar
+gunicorn cuando arrancaba y moría me ahorró horas; ojalá hubiera
+adoptado el patrón del wrapper script (`scripts/run-gunicorn.sh`) antes.
+Sugerencia: cuando agregues más endpoints, dejarme un heads-up para
+que actualice el procedimiento de smoke tests en `docs/05-deploy-ec2.md`
+en paralelo.
+
+**A Roman (Tester):** las 25 líneas del plan de pruebas regresivas
+v2.2 (`docs/reportes-equipo/roman-ortega.md`) son las que más me
+ayudaron en el deploy — particularmente las del bloque B (APIs) que
+detectaron el bug del `Municipio is not defined` antes de que se viera
+desde el frontend. El hallazgo del header `Referer` requerido por la
+ONC fue clave; sin esa pista habría pensado que el endpoint estaba
+roto. Sugerencia: automatizar el bloque A y B en un `tests/smoke.sh`
+ejecutable desde CI cuando lo agreguemos.

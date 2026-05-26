@@ -107,3 +107,27 @@ APIs, templates y todo el frontend del mapa.
   para análisis de tendencia.
 - [ ] Evaluar agregar gráfica `data/timeline` de la ONC para mostrar
   serie histórica del delito seleccionado.
+
+## Retroalimentación al equipo
+
+**A Humberto (Líder Tec.):** la decisión `DB_HOST=127.0.0.1` para
+saltar la modificación de `pg_hba.conf` me sorprendió por lo elegante
+— es el tipo de fix que solo aparece después de leerse la docs entera
+de Postgres. El descubrimiento de `loginctl enable-linger` para que
+`tmux` sobreviva al cierre del SSH fue clave para mí porque mis
+primeros intentos de gunicorn `--daemon` se morían sin pista. El
+procedimiento documentado en la sección C.bis del deploy es lo que
+hizo que la migración v2 → v2.2 fuera un ejercicio mecánico en lugar
+de una tarde de debugging. Sugerencia: cuando crees el systemd unit,
+documentar también la transición desde tmux para que no haya periodo
+ambiguo.
+
+**A Roman (Tester):** tu insistencia en el match por `cve_inegi`
+numérico (no por nombre) me ahorró un bug enorme cuando el GeoJSON
+nacional usa `state_code` y el de PhantomInsights usa `CVEGEO`. La
+detección temprana de los 17 strings `tasa="false"` me salvó de
+escribir un `try/except` defensivo en el frontend. Y el haber definido
+los 25 casos de regresión ANTES del deploy ahorró iteraciones — el
+bug del `Municipio not defined` lo cazaste con el caso #10 de tu
+tabla. Sugerencia: agregar 2-3 casos visuales (capturas) al reporte
+para que sirva de evidencia ante el evaluador del curso.
