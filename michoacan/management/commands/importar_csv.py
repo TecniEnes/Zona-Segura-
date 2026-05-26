@@ -1,15 +1,16 @@
 # =====================================================================
 # Comando: python manage.py importar_csv
 #
-# Lee data/onc-2026-04-limpio.csv (generado por 'limpiar_csv') y vuelca
-# su contenido a la base de datos en los modelos Entidad, Municipio,
-# Delito y RegistroDelito.
+# Lee TODOS los data/onc-*-limpio.csv generados por 'limpiar_csv' y
+# vuelca su contenido a la base de datos. Soporta múltiples snapshots
+# (un archivo por mes).
 #
-# Es idempotente para el periodo: si se vuelve a correr para el mismo
-# periodo, primero borra los RegistroDelito de ese periodo y los re-crea.
-# Los catálogos (Entidad, Municipio, Delito) se crean con get_or_create.
+# Idempotencia: para cada periodo distinto encontrado, borra primero
+# los RegistroDelito existentes de ese periodo y los re-crea. Permite
+# re-ejecutar la carga sin generar duplicados.
 # =====================================================================
 import csv
+from collections import defaultdict
 from pathlib import Path
 
 from django.conf import settings
@@ -19,10 +20,8 @@ from django.db import transaction
 from michoacan.models import Entidad, Municipio, Delito, RegistroDelito
 
 
-# Catálogo canónico INEGI con nombres en español acentuados.
-# El CSV de la ONC trae nombres sin acentos ("Michoacan", "Ciudad de Mexico").
-# El match se hace por cve_inegi (numérico, estable); para guardar usamos
-# las formas canónicas de abajo para que el frontend se vea correcto.
+# Catálogo canónico INEGI (32 entidades con acentos correctos).
+# Override de los nombres del CSV (que vienen sin acentos).
 ENTIDADES_CANONICAS = {
     1: "Aguascalientes",
     2: "Baja California",
@@ -58,98 +57,106 @@ ENTIDADES_CANONICAS = {
     32: "Zacatecas",
 }
 
-# Delitos cuyo nombre indica un agregado (no un delito individual).
 DELITOS_AGREGADOS = {"Total de delitos"}
 
-ENTRADA = Path(settings.BASE_DIR) / "data" / "onc-2026-04-limpio.csv"
+DATA_DIR = Path(settings.BASE_DIR) / "data"
+
+
+def localizar_csvs_limpios() -> list[Path]:
+    """Devuelve los CSVs *-limpio.csv en orden cronológico."""
+    return sorted(DATA_DIR.glob("onc-*-limpio.csv"))
 
 
 class Command(BaseCommand):
-    help = "Importa onc-2026-04-limpio.csv a la base de datos (32 entidades)."
+    help = "Importa todos los onc-*-limpio.csv a la base de datos."
 
     def handle(self, *args, **opts):
-        if not ENTRADA.exists():
+        archivos = localizar_csvs_limpios()
+        if not archivos:
             self.stderr.write(self.style.ERROR(
-                f"No existe {ENTRADA}. Corre primero: python manage.py limpiar_csv"
+                "No encontré onc-*-limpio.csv en data/. Corre primero: python manage.py limpiar_csv"
             ))
             return
 
-        with ENTRADA.open(encoding="utf-8") as f:
-            filas = list(csv.DictReader(f))
+        # Cargamos todas las filas de todos los archivos a memoria; el
+        # snapshot completo (28 meses ≈ 1.2M filas) son ~120MB en RAM,
+        # manejable para la EC2 t2.micro/t3.micro.
+        filas_por_periodo = defaultdict(list)
+        for entrada in archivos:
+            with entrada.open(encoding="utf-8") as f:
+                for f_dict in csv.DictReader(f):
+                    filas_por_periodo[f_dict["periodo"]].append(f_dict)
 
-        if not filas:
-            self.stderr.write(self.style.ERROR("El CSV limpio está vacío."))
+        if not filas_por_periodo:
+            self.stderr.write(self.style.ERROR("Todos los CSVs limpios están vacíos."))
             return
 
-        periodo = filas[0]["periodo"]
-        self.stdout.write(f"Importando {len(filas):,} filas del periodo {periodo}...")
+        total_filas = sum(len(v) for v in filas_por_periodo.values())
+        self.stdout.write(
+            f"Encontré {len(filas_por_periodo)} periodo(s) "
+            f"({sorted(filas_por_periodo)[0]} … {sorted(filas_por_periodo)[-1]}), "
+            f"{total_filas:,} filas totales."
+        )
 
+        # Importación transaccional: si algo falla, no quedan a medias.
         with transaction.atomic():
 
-            # --- (1) Catálogo de Entidades ---
-            # Se crean las 32 con nombres acentuados canónicos.
+            # (1) Catálogo Entidades (32, una sola vez).
             entidades = {}
             for cve, nombre in ENTIDADES_CANONICAS.items():
                 ent, _ = Entidad.objects.get_or_create(
-                    cve_inegi=cve,
-                    defaults={"nombre": nombre},
+                    cve_inegi=cve, defaults={"nombre": nombre},
                 )
                 entidades[cve] = ent
 
-            # --- (2) Catálogo de Municipios ---
-            # Cada municipio queda vinculado a su entidad por cve_inegi.
-            municipios = {}
-            for f in filas:
-                cve_m = int(f["cve_municipio"])
-                if cve_m in municipios:
-                    continue
-                cve_e = int(f["cve_entidad"])
-                municipios[cve_m], _ = Municipio.objects.get_or_create(
-                    cve_inegi=cve_m,
-                    defaults={
-                        "nombre": f["municipio"],
-                        "entidad": entidades[cve_e],
-                    },
-                )
+            # (2) Catálogos Municipio + Delito a partir de todas las filas.
+            municipios = {m.cve_inegi: m for m in Municipio.objects.all()}
+            delitos = {d.id_delito: d for d in Delito.objects.all()}
 
-            # --- (3) Catálogo de Delitos ---
-            delitos = {}
-            for f in filas:
-                id_d = int(f["id_delito"])
-                if id_d in delitos:
-                    continue
-                delitos[id_d], _ = Delito.objects.get_or_create(
-                    id_delito=id_d,
-                    defaults={
-                        "nombre": f["delito"],
-                        "es_total_agregado": f["delito"] in DELITOS_AGREGADOS,
-                    },
-                )
+            for filas in filas_por_periodo.values():
+                for f in filas:
+                    cve_m = int(f["cve_municipio"])
+                    if cve_m not in municipios:
+                        cve_e = int(f["cve_entidad"])
+                        municipios[cve_m] = Municipio.objects.create(
+                            cve_inegi=cve_m,
+                            nombre=f["municipio"],
+                            entidad=entidades[cve_e],
+                        )
+                    id_d = int(f["id_delito"])
+                    if id_d not in delitos:
+                        delitos[id_d] = Delito.objects.create(
+                            id_delito=id_d,
+                            nombre=f["delito"],
+                            es_total_agregado=f["delito"] in DELITOS_AGREGADOS,
+                        )
 
-            # --- (4) Registros: idempotencia por borrado del periodo ---
-            borrados, _ = RegistroDelito.objects.filter(periodo=periodo).delete()
-            if borrados:
-                self.stdout.write(f"  Borrados {borrados:,} registros previos del periodo {periodo}.")
+            # (3) RegistroDelito por periodo, con idempotencia.
+            for periodo, filas in sorted(filas_por_periodo.items()):
+                borrados, _ = RegistroDelito.objects.filter(periodo=periodo).delete()
+                if borrados:
+                    self.stdout.write(f"  Borrados {borrados:,} registros previos de {periodo}.")
 
-            registros = [
-                RegistroDelito(
-                    municipio=municipios[int(f["cve_municipio"])],
-                    delito=delitos[int(f["id_delito"])],
-                    periodo=f["periodo"],
-                    carpetas=int(f["carpetas"]),
-                    tasa=float(f["tasa"]),
-                )
-                for f in filas
-            ]
+                registros = [
+                    RegistroDelito(
+                        municipio=municipios[int(f["cve_municipio"])],
+                        delito=delitos[int(f["id_delito"])],
+                        periodo=periodo,
+                        carpetas=int(f["carpetas"]),
+                        tasa=float(f["tasa"]),
+                    )
+                    for f in filas
+                ]
+                RegistroDelito.objects.bulk_create(registros, batch_size=2000)
+                self.stdout.write(f"  [{periodo}] insertados {len(registros):,}")
 
-            # bulk_create con batch para no inflar la memoria.
-            RegistroDelito.objects.bulk_create(registros, batch_size=1000)
-
-        # --- Reporte ---
+        # Reporte final.
         self.stdout.write(self.style.SUCCESS("\n=== IMPORTACIÓN TERMINADA ==="))
-        self.stdout.write(f"  Entidades en DB:        {Entidad.objects.count()}")
-        self.stdout.write(f"  Municipios en DB:       {Municipio.objects.count()}")
-        self.stdout.write(f"  Delitos en DB:          {Delito.objects.count()}")
-        self.stdout.write(f"  Registros para {periodo}: {RegistroDelito.objects.filter(periodo=periodo).count():,}")
-        michoacan_count = Municipio.objects.filter(entidad__cve_inegi=16).count()
-        self.stdout.write(f"  Municipios de Michoacán: {michoacan_count}")
+        self.stdout.write(f"  Entidades:                 {Entidad.objects.count()}")
+        self.stdout.write(f"  Municipios:                {Municipio.objects.count():,}")
+        self.stdout.write(f"  Delitos:                   {Delito.objects.count()}")
+        self.stdout.write(f"  Registros totales:         {RegistroDelito.objects.count():,}")
+        periodos_en_db = list(
+            RegistroDelito.objects.values_list("periodo", flat=True).distinct().order_by("periodo")
+        )
+        self.stdout.write(f"  Periodos en DB ({len(periodos_en_db)}): {periodos_en_db[0]} … {periodos_en_db[-1]}")
