@@ -40,9 +40,9 @@ ALLOWED_HOSTS = [
     # EC2 del equipo (Humberto)
     "3.210.28.15",
     "ec2-3-210-28-15.compute-1.amazonaws.com",
-    # EC2 personal de Yair (us-east-2)
-    "18.216.98.152",
-    "ec2-18-216-98-152.us-east-2.compute.amazonaws.com",
+    # EC2 personal de Yair (us-east-2) — Elastic IP fija
+    "3.134.138.142",
+    "ec2-3-134-138-142.us-east-2.compute.amazonaws.com",
     # Desarrollo
     "127.0.0.1",
     "localhost",
