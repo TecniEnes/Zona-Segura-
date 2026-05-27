@@ -124,6 +124,7 @@ Zona-Segura-/  (rama v2-michoacan)
 
 | Doc | Tema |
 |---|---|
+| [`docs/guia-tecnica-flujo-completo.md`](docs/guia-tecnica-flujo-completo.md) | **Guía para el equipo** — flujo técnico completo en lenguaje sencillo (lectura recomendada) |
 | [`docs/resumen-ejecutivo-arquitectura.md`](docs/resumen-ejecutivo-arquitectura.md) | **Documento consolidado** con todo el stack, decisiones y paso a paso |
 | [`docs/reporte-final-infraestructura-db.md`](docs/reporte-final-infraestructura-db.md) | **Reporte final** específico de infraestructura DB en EC2 (12 secciones extensas) |
 | [`docs/00-arquitectura.md`](docs/00-arquitectura.md) | Diagrama y decisiones |
