@@ -32,7 +32,6 @@
 
 console.log("SCRIPT INICIADO");
 
-// Crear mapa
 const map = L.map('map', {
     dragging: false,
     touchZoom: false,
@@ -45,7 +44,6 @@ const map = L.map('map', {
 
 map.setView([23.5, -102.0], 5);
 
-// 🔥 FETCH CORRECTO
 Promise.all([
     fetch('/static/estados.json').then(r => {
         if (!r.ok) throw new Error("Error estados.json");
@@ -60,7 +58,6 @@ Promise.all([
 
     console.log("ENTRÉ AL THEN");
 
-    // 🔥 MAPA DE DATOS
     const dataMap = {};
     datos.forEach(d => {
         dataMap[d.inegiEntidadName.toLowerCase().trim()] = d;
@@ -68,7 +65,6 @@ Promise.all([
 
     console.log("FEATURES GEOJSON:", geojsonData.features?.length);
 
-    // 🔥 LIMPIEZA SEGURA
     geojsonData.features = geojsonData.features.filter(f =>
         f.geometry && f.geometry.type
     );
@@ -90,7 +86,6 @@ Promise.all([
                         "#FFEDA0";
     }
 
-    // 🔥 GEOJSON
     const geojsonLayer = L.geoJSON(geojsonData, {
 
         style: function(feature) {
