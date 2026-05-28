@@ -20,7 +20,7 @@ El objetivo académico es **demostrar el ciclo completo de un sistema de informa
 
 ## Tabla de contenido
 
-1. [Workflow completo (vista de pájaro)](#workflow-completo-vista-de-pájaro)
+1. [Workflow completo](#workflow-completo)
 2. [Arquitectura desplegada en AWS](#arquitectura-desplegada-en-aws)
 3. [Cómo funciona cada pieza de la arquitectura](#cómo-funciona-cada-pieza-de-la-arquitectura)
 4. [Workflow A — Ingesta de datos (ONC → Postgres)](#workflow-a--ingesta-de-datos-onc--postgres)
@@ -37,7 +37,7 @@ El objetivo académico es **demostrar el ciclo completo de un sistema de informa
 
 ---
 
-## Workflow completo (vista de pájaro)
+## Workflow completo
 
 El proyecto está organizado en **cuatro flujos de trabajo** que conviven en la misma EC2. Cada flujo resuelve una etapa del ciclo de vida del sistema. Entender cómo se conectan equivale a entender el sistema completo.
 
@@ -944,3 +944,29 @@ Abre <http://localhost:6285/michoacan/nacional/>.
 ```
 
 El sistema completo se reduce a tres capas que se hablan entre sí: **infraestructura** (la EC2 con sus servicios), **backend** (Django enrutando URLs a vistas que consultan la DB y renderizan templates o JSON) y **frontend** (Leaflet pintando el GeoJSON con datos de fetches asíncronos). Cada decisión técnica del proyecto se justifica por su contribución a mantener esas tres capas simples, rápidas y verificables.
+
+---
+
+## Información académica
+
+**Universidad Nacional Autónoma de México (UNAM)**
+Escuela Nacional de Estudios Superiores, Unidad Morelia (ENES Morelia)
+Licenciatura en Tecnologías para la Información en Ciencias
+
+**Materia:** Cómputo en la Nube
+**Periodo lectivo:** Semestre 2026-2
+**Equipo TecniEnes:**
+
+| Integrante | Rol | Responsabilidades |
+|---|---|---|
+| Humberto Medina Verduzco | Líder de Tecnología | Provisión y configuración de la EC2, instalación de PostgreSQL, despliegue con gunicorn + tmux, gestión del repositorio. |
+| Pablo Adolfo Mijangos Pimienta | Developer | Modelos de datos, vistas, APIs JSON, templates HTML, frontend con Leaflet, comandos de management. |
+| Roman Yair Ortega Mendoza | Tester | Validación del CSV fuente, plan de pruebas de regresión, verificación visual del mapa, hallazgos sobre el endpoint del ONC. |
+
+**Repositorio:** <https://github.com/TecniEnes/Zona-Segura->
+**Rama activa:** `v2-michoacan`
+**Demo en producción:** <http://3.134.138.142:6285/michoacan/nacional/>
+
+---
+
+> *Este proyecto es un trabajo académico desarrollado con fines educativos en el marco de la materia Cómputo en la Nube. Los datos utilizados provienen del Observatorio Nacional Ciudadano (ONC) y se emplean exclusivamente con propósitos didácticos y de visualización. Los autores no se hacen responsables del uso interpretativo de los datos fuera del contexto académico.*
