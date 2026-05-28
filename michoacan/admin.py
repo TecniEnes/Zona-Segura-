@@ -1,4 +1,3 @@
-# =====================================================================
 # Registro de los modelos en el sitio de administración de Django.
 # Esto da a los integrantes del equipo (sobre todo al Tester) una UI
 # gratis en /admin/ para inspeccionar y editar los datos sin escribir
@@ -6,7 +5,6 @@
 #
 # Para entrar al admin necesitas un superuser:
 #     python manage.py createsuperuser
-# =====================================================================
 from django.contrib import admin
 from .models import Entidad, Municipio, Delito, RegistroDelito
 
