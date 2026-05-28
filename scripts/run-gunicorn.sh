@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 TecniEnes — ENES Morelia, UNAM
 # =====================================================================
 # Lanza gunicorn con la configuración de producción del proyecto.
 # Se usa desde tmux para tener un proceso persistente en la EC2:

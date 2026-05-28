@@ -1,0 +1,51 @@
+MIT License
+
+Copyright (c) 2026 TecniEnes — Humberto Medina Verduzco,
+                                Pablo Adolfo Mijangos Pimienta,
+                                Roman Yair Ortega Mendoza
+
+Proyecto académico desarrollado en el marco de la materia
+Cómputo en la Nube, Licenciatura en Tecnologías para la Información
+en Ciencias, Escuela Nacional de Estudios Superiores, Unidad Morelia,
+Universidad Nacional Autónoma de México (ENES Morelia, UNAM).
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Notas sobre datos y recursos de terceros usados por el proyecto:
+
+- Datos de incidencia delictiva: Observatorio Nacional Ciudadano (ONC),
+  delitosmexico.onc.org.mx. Los datos se utilizan exclusivamente con
+  fines educativos. Conservan su licencia original.
+
+- GeoJSON de municipios mexicanos: PhantomInsights/mexico-geojson,
+  licencia Creative Commons Attribution (CC-BY).
+
+- GeoJSON de entidades federativas: strotgen/mexico-leaflet.
+
+- Tiles del mapa: CARTO basemaps (cartocdn.com), sujetos a sus
+  términos de uso.
+
+- Librerías de frontend (Leaflet, Bootstrap) y de backend (Django,
+  Gunicorn, WhiteNoise, psycopg2, python-dotenv) conservan sus
+  respectivas licencias.
+
+Esta licencia MIT aplica únicamente al código fuente y la documentación
+producidos por el equipo TecniEnes.

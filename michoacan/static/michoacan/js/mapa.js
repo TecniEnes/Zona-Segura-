@@ -1,4 +1,6 @@
-/* =====================================================================
+/* SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 TecniEnes — ENES Morelia, UNAM
+ * =====================================================================
  * mapa.js — mapa coroplético de los 113 municipios de Michoacán.
  *
  * Estructura idéntica a mapa_nacional.js pero:

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 TecniEnes — ENES Morelia, UNAM
+#
 # Registro de los modelos en el sitio de administración de Django.
 # Esto da a los integrantes del equipo (sobre todo al Tester) una UI
 # gratis en /admin/ para inspeccionar y editar los datos sin escribir

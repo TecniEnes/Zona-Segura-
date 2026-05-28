@@ -44,6 +44,7 @@ Todo el sistema corre en una sola instancia de AWS EC2. El objetivo académico e
 13. [Stack y versiones](#stack-y-versiones)
 14. [Cómo correrlo en tu propia computadora](#cómo-correrlo-en-tu-propia-computadora)
 15. [Mapa mental final](#mapa-mental-final)
+16. [Licencia](#licencia)
 
 ---
 
@@ -856,6 +857,21 @@ Abre <http://localhost:6285/michoacan/nacional/> y deberías ver el mapa funcion
 ```
 
 El sistema completo se reduce a **tres capas que se hablan entre sí**: la infraestructura que mantiene viva la máquina, el backend que procesa las peticiones y consulta los datos, y el frontend que pinta el mapa en el navegador. Cada decisión técnica del proyecto se justifica por mantener estas tres capas simples, rápidas y verificables.
+
+---
+
+## Licencia
+
+El código y la documentación de este proyecto se distribuyen bajo la **licencia MIT**. El texto completo de la licencia, junto con las notas sobre los datos y recursos de terceros que utiliza el proyecto, está en el archivo [`LICENSE`](LICENSE).
+
+En términos prácticos, esto significa que cualquier persona puede usar, copiar, modificar, redistribuir o incorporar este código a otros proyectos —incluso con fines comerciales— siempre y cuando conserve el aviso de copyright original.
+
+**Importante sobre los datos:** la licencia MIT se aplica únicamente al código y la documentación producidos por el equipo TecniEnes. Los datos del **Observatorio Nacional Ciudadano (ONC)** que el proyecto descarga y visualiza conservan su licencia original y se utilizan exclusivamente con fines educativos. Los archivos GeoJSON (municipios y entidades) provienen de proyectos de terceros con sus propias licencias (Creative Commons Attribution para los municipios), y las librerías de frontend y backend conservan también sus respectivas licencias.
+
+```
+SPDX-License-Identifier: MIT
+Copyright (c) 2026 TecniEnes — ENES Morelia, UNAM
+```
 
 ---
 

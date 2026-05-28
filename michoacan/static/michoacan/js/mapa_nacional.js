@@ -1,4 +1,6 @@
-/* =====================================================================
+/* SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 TecniEnes — ENES Morelia, UNAM
+ * =====================================================================
  * mapa_nacional.js — mapa coroplético nacional (32 entidades).
  *
  * Flujo:

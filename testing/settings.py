@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 TecniEnes — ENES Morelia, UNAM
 """
 Django settings for testing project — Zona Segura v2.
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 TecniEnes — ENES Morelia, UNAM
 # =====================================================================
 # URLs internas de la app "michoacan".
 # Se incluyen desde testing/urls.py bajo el prefijo /michoacan/.
