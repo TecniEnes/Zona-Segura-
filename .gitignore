@@ -27,6 +27,9 @@ media/
 .#*
 *~
 
+# --- Documentación interna (excluida temporalmente para revisión académica) ---
+docs/
+
 # --- Misc heredado del repo viejo ---
 xray/
 xrayflares/xrayflares/settings.py
