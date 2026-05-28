@@ -763,10 +763,6 @@ En lugar de usar `update_or_create` fila por fila (que ejecuta una query por reg
 
 OpenStreetMap requiere que las peticiones a sus tiles incluyan un header `Referer`. Cuando la página se sirve por HTTP plano (sin TLS), algunos navegadores omiten ese header, lo que provoca que OSM responda 403 y el mapa quede sin fondo. CARTO no exige ese header, por lo que funciona en ambos casos.
 
-### Migración inicial escrita a mano
-
-La migración `0001_initial.py` se escribió manualmente en lugar de generarla con `makemigrations`. Esto se hizo porque al diseñar el esquema la EC2 estaba apagada y `makemigrations` requiere ejecutar Django con su configuración cargada. Una migración escrita a mano es además más reproducible y queda como documentación explícita del esquema inicial.
-
 ### Elastic IP
 
 Sin Elastic IP, AWS asigna una IP pública nueva cada vez que la instancia se reinicia. Esto obligaría a actualizar `ALLOWED_HOSTS` en `settings.py` y comunicar la nueva IP al equipo después de cada reinicio. Con Elastic IP, la dirección `3.134.138.142` se mantiene fija.
