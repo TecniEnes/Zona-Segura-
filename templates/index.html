@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa de homicidios</title>
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: white;
+        }
+
+        #map {
+            width: 100%;
+            height: 100vh;
+            background: white;
+        }
+    </style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+console.log("SCRIPT INICIADO");
+
+// Crear mapa
+const map = L.map('map', {
+    dragging: false,
+    touchZoom: false,
+    scrollWheelZoom: false,
+    doubleClickZoom: false,
+    boxZoom: false,
+    keyboard: false,
+    zoomControl: false
+});
+
+map.setView([23.5, -102.0], 5);
+
+// 🔥 FETCH CORRECTO
+Promise.all([
+    fetch('/static/estados.json').then(r => {
+        if (!r.ok) throw new Error("Error estados.json");
+        return r.json();
+    }),
+    fetch('/static/onc-datos-abiertos.json').then(r => {
+        if (!r.ok) throw new Error("Error datos.json");
+        return r.json();
+    })
+])
+.then(([geojsonData, datos]) => {
+
+    console.log("ENTRÉ AL THEN");
+
+    // 🔥 MAPA DE DATOS
+    const dataMap = {};
+    datos.forEach(d => {
+        dataMap[d.inegiEntidadName.toLowerCase().trim()] = d;
+    });
+
+    console.log("FEATURES GEOJSON:", geojsonData.features?.length);
+
+    // 🔥 LIMPIEZA SEGURA
+    geojsonData.features = geojsonData.features.filter(f =>
+        f.geometry && f.geometry.type
+    );
+
+    function normalizeName(f) {
+        return (
+            f.properties.name ||
+            f.properties.gn_name ||
+            f.properties.woe_name ||
+            f.properties.admin ||
+            ""
+        ).toLowerCase().trim();
+    }
+
+    function getColor(v) {
+        return v > 10 ? "#BD0026" :
+               v > 5  ? "#FC4E2A" :
+               v > 0  ? "#FD8D3C" :
+                        "#FFEDA0";
+    }
+
+    // 🔥 GEOJSON
+    const geojsonLayer = L.geoJSON(geojsonData, {
+
+        style: function(feature) {
+
+            const nombre = normalizeName(feature);
+            const info = dataMap[nombre];
+
+            const folders = info ? info.folders : 0;
+
+            return {
+                color: "black",
+                weight: 1,
+                fillColor: getColor(folders),
+                fillOpacity: 0.7
+            };
+        },
+
+        onEachFeature: function(feature, layer) {
+
+            const nombre = normalizeName(feature);
+            const info = dataMap[nombre];
+
+            let popup = `<b>${nombre || "Sin nombre"}</b>`;
+
+            if (info) {
+
+                let tasa = Number(info.researchFoldersRate);
+                tasa = isNaN(tasa) ? 0 : tasa;
+
+                popup += `
+                    <br><b>Delitos:</b> ${info.typeCrimeName}
+                    <br><b>Carpetas:</b> ${info.folders}
+                    <br><b>Tasa:</b> ${tasa.toFixed(2)}
+                    <br><b>Fecha:</b> ${info.date}
+                `;
+            }
+ else {
+                popup += `<br>Sin datos`;
+            }
+
+            layer.bindPopup(popup);
+
+            layer.on("mouseover", function () {
+                this.openPopup();
+            });
+
+            layer.on("mouseout", function () {
+                this.closePopup();
+            });
+        }
+    }).addTo(map);
+
+    console.log("LAYER OK:", geojsonLayer.getLayers().length);
+
+    // 🔥 FIX IMPORTANTE (evita pantalla blanca)
+    const bounds = geojsonLayer.getBounds();
+    if (bounds.isValid()) {
+        map.fitBounds(bounds);
+        map.setMaxBounds(bounds);
+    }
+
+})
+.catch(error => {
+    console.error("ERROR REAL:", error);
+});
+
+</script>
