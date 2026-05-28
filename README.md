@@ -7,6 +7,10 @@ Pablo Adolfo Mijangos Pimienta
 Ortega Mendoza Roman Yair
 
 # Zona-Segura (Primera Prueba)
+Esta rama es el main aqui esta el formulario que hicimos en clases y un prototipo del programa 
+para ver el proyecto final hay que moverse de la rama a v2-michoacan
+**git switch -c v2-michoacan origin/v2-michoacan**
+con este comando
 El objetivo principal del proyecto es poder segmentar el Estado de Michoacán por regiones, municipios y colonias con relación a la tasa de  Homicidios dolosos. Para posteriormente desplegar un análisis sobre las regiones con mayor indice de violencia y representarlo en un Mapa Coroplético ( "Mapa de Calor" por Regiones). 
 
 ## ¿Qué hace?
