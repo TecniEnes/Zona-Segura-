@@ -33,8 +33,10 @@ Bloques que las páginas hijas pueden sobrescribir:
 </head>
 <body class="d-flex flex-column min-vh-100">
 
-  {# vista_activa lo manda la vista Python ("nacional" o "michoacan")
-     para que el link correspondiente se vea resaltado. #}
+  {% comment %}
+    vista_activa lo manda la vista Python ("nacional" o "michoacan")
+    para que el link correspondiente se vea resaltado.
+  {% endcomment %}
   <!-- ===== NAVBAR ===== -->
   <nav class="navbar navbar-dark bg-dark">
     <div class="container">
