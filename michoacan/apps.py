@@ -1,8 +1,8 @@
-# =====================================================================
+
 # Configuración de la app "michoacan" para Django.
 # Django requiere que cada app declare una clase AppConfig que él
 # usa al cargar la aplicación (auto-discovery de modelos, signals, etc.)
-# =====================================================================
+
 from django.apps import AppConfig
 
 
