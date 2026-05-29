@@ -121,7 +121,7 @@ La EC2 tiene asignada una IP pública fija llamada **Elastic IP** (`3.134.138.14
            ▼
    PostgreSQL con ~1.17 millones de filas
 ```
-
+```
 USUARIO teclea:  http://3.134.138.142:6285/michoacan/nacional/
    │
    ▼
@@ -228,7 +228,7 @@ USUARIO teclea:  http://3.134.138.142:6285/michoacan/nacional/
    │
    ▼
    Mapa listo
-
+```
 ## Cómo guardamos los datos
 
 La base de datos está organizada en **cuatro tablas**. Esta organización tiene tres propósitos: ahorrar espacio en disco, hacer las consultas más rápidas, y asegurar que los datos sean consistentes (que un nombre no aparezca con diferentes variantes en filas distintas).
