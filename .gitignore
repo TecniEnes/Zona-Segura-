@@ -38,3 +38,4 @@ xrayflares/xrayflares/settings.py
 .DS_Store
 .idea/
 .vscode/
+.venv/
