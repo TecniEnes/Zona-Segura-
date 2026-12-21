@@ -58,8 +58,8 @@ Comando para correr servidor: python3 manage.py runserver 0.0.0.0:6285
 
 ```
 https://datamx.io/dataset/homicidios-dolosos-registrados-en-mexico-por-entidad-1990-2023
-http://3.210.28.15:6285/polls/
-http://100.26.61.153:6285/polls/
+http://<IP_PUBLICA>:6285/polls/
+http://<IP_PUBLICA_2>:6285/polls/
 ```
 
 ---
