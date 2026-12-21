@@ -65,3 +65,13 @@ http://<IP_PUBLICA_2>:6285/polls/
 ---
 
 **Materia:** Cómputo en la Nube — ENES Morelia, UNAM
+
+## Variables de entorno
+
+| Variable | Uso | Por defecto |
+|---|---|---|
+| `DJANGO_SECRET_KEY` | Clave de Django. Obligatoria fuera de desarrollo. | — (falla al arrancar si falta y `DJANGO_DEBUG` no es `1`) |
+| `DJANGO_DEBUG` | `1` solo en desarrollo local. | `0` |
+| `DJANGO_ALLOWED_HOSTS` | Hosts separados por comas (IP o dominio del servidor). | `127.0.0.1,localhost` |
+
+Ejemplo en el servidor: `DJANGO_ALLOWED_HOSTS=<IP_PUBLICA>,midominio.mx` en el `.env` (nunca en el repo).
